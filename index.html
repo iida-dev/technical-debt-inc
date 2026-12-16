@@ -3,750 +3,641 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>レトロブロック崩し</title>
+  <title>シンプル4人麻雀（土台）</title>
   <style>
-    * {
-      box-sizing: border-box;
+    :root {
+      --bg: #1a2a1a;
+      --panel: #243524;
+      --accent: #d4a853;
+      --text: #f0f0e8;
+      --muted: #9aaa9a;
+      --tile-w: 34px;
+      --tile-h: 46px;
     }
-    html,
-    body {
-      margin: 0;
-      min-height: 100%;
-    }
-    body {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      background: radial-gradient(circle at 50% 18%, #1a1035 0%, #0a0718 55%, #05040c 100%);
-      color: #e8f4ff;
-      font-family: "Courier New", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      overflow-x: hidden;
-      overscroll-behavior: none;
-      -webkit-user-select: none;
-      user-select: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .cabinet {
-      width: min(100%, 480px);
-      width: min(100%, 480px, calc((100dvh - 140px) * 0.75));
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .hud {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      padding: 10px 14px;
-      background: linear-gradient(180deg, #16102e, #0c0a1c);
-      border: 2px solid #2a1f52;
-      border-radius: 10px;
-      box-shadow: 0 0 18px rgba(93, 63, 211, 0.35), inset 0 0 12px rgba(0, 0, 0, 0.6);
-    }
-    .stat {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-      line-height: 1;
-    }
-    .stat .label {
-      font-size: 10px;
-      letter-spacing: 2px;
-      color: #8f86c8;
-    }
-    .stat .value {
-      font-size: 20px;
-      font-weight: 700;
-      letter-spacing: 2px;
-      color: #ffe66d;
-      text-shadow: 0 0 8px rgba(255, 230, 109, 0.6);
-    }
-    .stat.lives .value {
-      font-size: 15px;
-      color: #2ee6ff;
-      text-shadow: 0 0 8px rgba(46, 230, 255, 0.6);
-    }
-    .btn {
-      margin-left: auto;
-      padding: 10px 16px;
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 1px;
-      color: #0a0718;
-      background: linear-gradient(180deg, #ffe66d, #ff9f1c);
-      border: 2px solid #fff3b0;
-      border-radius: 8px;
-      cursor: pointer;
-      box-shadow: 0 0 14px rgba(255, 159, 28, 0.5), inset 0 -3px 0 rgba(0, 0, 0, 0.25);
-      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.08s ease;
-      touch-action: manipulation;
-    }
-    .btn:hover {
-      filter: brightness(1.08);
-    }
-    .btn:active {
-      transform: translateY(2px);
-      box-shadow: 0 0 8px rgba(255, 159, 28, 0.4), inset 0 -1px 0 rgba(0, 0, 0, 0.25);
-    }
-    .btn:focus-visible {
-      outline: 2px solid #2ee6ff;
-      outline-offset: 2px;
-    }
-    .btn-big {
-      margin-left: 0;
-      padding: 14px 30px;
-      font-size: 16px;
-    }
-    .screen {
-      position: relative;
-      overflow: hidden;
-      border: 2px solid #2a1f52;
-      border-radius: 12px;
-      background: #070713;
-      line-height: 0;
-      box-shadow: 0 0 30px rgba(46, 230, 255, 0.18), 0 0 60px rgba(255, 46, 99, 0.1);
-    }
-    canvas {
-      display: block;
-      width: 100%;
-      height: auto;
-      background: #070713;
-      touch-action: none;
-    }
-    .screen::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      z-index: 3;
-      pointer-events: none;
-      background:
-        radial-gradient(circle at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.45) 100%),
-        repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0px, rgba(0, 0, 0, 0.18) 1px, transparent 1px, transparent 3px);
-      opacity: 0.55;
-    }
-    .overlay {
-      position: absolute;
-      inset: 0;
-      z-index: 2;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-      padding: 24px;
-      text-align: center;
-      line-height: 1.4;
-      background: rgba(5, 4, 12, 0.78);
-      backdrop-filter: blur(2px);
-    }
-    .overlay[hidden] {
-      display: none;
-    }
-    .over-title {
-      margin: 0;
-      font-size: clamp(24px, 7vw, 36px);
-      font-weight: 800;
-      letter-spacing: 3px;
-      color: #ff2e63;
-      text-shadow: 0 0 16px rgba(255, 46, 99, 0.8);
-    }
-    .over-title.win {
-      color: #3dff8b;
-      text-shadow: 0 0 16px rgba(61, 255, 139, 0.8);
-    }
-    .over-score {
-      margin: 0;
-      font-size: 15px;
-      letter-spacing: 2px;
-      color: #e8f4ff;
-    }
-    .over-score span {
-      color: #ffe66d;
-      font-weight: 700;
-    }
-    .hint {
-      margin: 0;
-      text-align: center;
-      font-size: 11px;
-      letter-spacing: 1px;
-      color: #8f86c8;
-    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; }
+    body { padding: 8px; max-width: 430px; margin: 0 auto; overflow-x: hidden; }
+    h1 { font-size: 16px; margin: 6px 0 8px; text-align: center; color: var(--accent); letter-spacing: 1px; }
+    .info-bar { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; background: var(--panel); padding: 8px; border-radius: 8px; margin-bottom: 8px; }
+    .info-bar span { white-space: nowrap; }
+    .label { color: var(--muted); }
+    .dora-box { display: flex; align-items: center; gap: 4px; }
+    .mini-tile { width: 26px; height: 36px; border: 1px solid #333; border-radius: 3px; background: #fffef8; color: #111; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; }
+    .players { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; font-size: 11px; margin-bottom: 8px; }
+    .pbox { background: var(--panel); padding: 4px 6px; border-radius: 4px; }
+    .pbox.active { outline: 2px solid var(--accent); }
+    .pname { color: var(--muted); }
+    .pscore { font-weight: 700; }
+    .river-wrap { background: #162016; border-radius: 6px; padding: 6px; margin-bottom: 8px; }
+    .river-title { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .river { display: flex; flex-wrap: wrap; gap: 2px; min-height: 40px; }
+    .river-tile { width: 28px; height: 38px; border: 1px solid #444; border-radius: 2px; background: #fffef8; color: #111; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+    .river-tile.latest { box-shadow: 0 0 0 2px var(--accent); }
+    .hand-wrap { background: var(--panel); border-radius: 8px; padding: 8px 6px; margin-bottom: 8px; }
+    .hand-title { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+    .hand { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; align-items: flex-end; }
+    .tile { width: var(--tile-w); height: var(--tile-h); border: 2px solid #2a2a2a; border-radius: 4px; background: #fffef8; color: #111; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; cursor: pointer; user-select: none; transition: transform 0.1s ease; line-height: 1; }
+    .tile .sub { font-size: 10px; margin-left: 1px; }
+    .tile.selected { transform: translateY(-10px); border-color: var(--accent); box-shadow: 0 4px 8px rgba(0,0,0,0.4); }
+    .tile.man { color: #c00; }
+    .tile.pin { color: #06c; }
+    .tile.sou { color: #080; }
+    .tile.jihai { color: #111; }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 10px; }
+    .btn { padding: 10px 14px; font-size: 13px; border: none; border-radius: 6px; background: var(--accent); color: #1a1a1a; font-weight: 700; cursor: pointer; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn.secondary { background: #4a5a4a; color: var(--text); }
+    .msg { font-size: 12px; text-align: center; color: var(--accent); min-height: 18px; margin-bottom: 6px; }
+    .result { background: #0f1a0f; border: 1px solid var(--accent); border-radius: 8px; padding: 10px; margin-top: 8px; font-size: 13px; display: none; }
+    .result.show { display: block; }
+    .result h3 { margin: 0 0 6px; font-size: 14px; color: var(--accent); }
+    .result ul { margin: 4px 0 0 18px; padding: 0; }
+    .log { font-size: 10px; color: var(--muted); max-height: 80px; overflow-y: auto; background: #111a11; padding: 6px; border-radius: 4px; }
   </style>
 </head>
 <body>
-  <main class="cabinet">
-    <header class="hud">
-      <div class="stat">
-        <span class="label">SCORE</span>
-        <span class="value" id="score">000000</span>
-      </div>
-      <div class="stat lives">
-        <span class="label">LIVES</span>
-        <span class="value" id="lives">●●●</span>
-      </div>
-      <button class="btn" id="retry" type="button">リトライ</button>
-    </header>
-    <div class="screen">
-      <canvas id="game" width="480" height="640" aria-label="ブロック崩しゲーム画面"></canvas>
-      <div class="overlay" id="overlay" hidden>
-        <p class="over-title" id="overTitle">GAME OVER</p>
-        <p class="over-score">SCORE <span id="finalScore">000000</span></p>
-        <button class="btn btn-big" id="retryOverlay" type="button">リトライ</button>
-      </div>
-    </div>
-    <p class="hint">スワイプ / マウスでパドル操作・タップで発射</p>
-  </main>
+  <h1>🀄 シンプル麻雀（土台）</h1>
+
+  <div class="info-bar">
+    <span><span class="label">局:</span> <span id="roundLabel">東1局</span></span>
+    <span><span class="label">残り:</span> <span id="remainCount">70</span></span>
+    <span class="dora-box"><span class="label">ドラ:</span> <span id="doraDisplay" class="mini-tile">?</span></span>
+  </div>
+
+  <div class="players" id="playersBox"></div>
+
+  <div class="river-wrap">
+    <div class="river-title">河（あなた）</div>
+    <div class="river" id="river"></div>
+  </div>
+
+  <div class="hand-wrap">
+    <div class="hand-title">あなたの手牌（1タップで選択→もう1タップで打牌）</div>
+    <div class="hand" id="hand"></div>
+  </div>
+
+  <div class="msg" id="message">「配牌」を押して開始</div>
+
+  <div class="actions">
+    <button class="btn" id="btnDeal">配牌</button>
+    <button class="btn" id="btnDraw" disabled>ツモ</button>
+    <button class="btn" id="btnRiichi" disabled>リーチ</button>
+    <button class="btn" id="btnTsumo" disabled>ツモ和了</button>
+    <button class="btn secondary" id="btnRon" disabled>ロン（自分）</button>
+    <button class="btn secondary" id="btnPass" disabled>スキップ</button>
+  </div>
+
+  <div class="result" id="resultBox">
+    <h3 id="resultTitle">結果</h3>
+    <div id="resultDetail"></div>
+  </div>
+
+  <div class="log" id="log"></div>
 
   <script>
-    (function () {
-      'use strict';
+  (function(){
+    'use strict';
 
-      const W = 480;
-      const H = 640;
-      const BLOCK_ROWS = 6;
-      const BLOCK_COLS = 8;
-      const ROW_COLORS = ['#ff2e63', '#ff9f1c', '#ffe66d', '#3dff8b', '#2ee6ff', '#a56bff'];
-      const BASE_SPEED = 360;
-      const MAX_SPEED = 650;
-      const PADDLE_Y = H - 56;
-      const PADDLE_W = 88;
-      const PADDLE_H = 12;
-      const BALL_R = 7;
+    // Tile defs: type m/p/s/z, num 1-9 (z:1=東,2=南,3=西,4=北,5=白,6=発,7=中)
+    const TILE_TYPES = ['m','p','s','z'];
+    function makeWall(){
+      const wall = [];
+      for(const t of TILE_TYPES){
+        const max = (t==='z')?7:9;
+        for(let n=1;n<=max;n++){
+          for(let k=0;k<4;k++) wall.push({t, n});
+        }
+      }
+      return wall;
+    }
+    function shuffle(arr){
+      for(let i=arr.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [arr[i],arr[j]]=[arr[j],arr[i]];
+      }
+      return arr;
+    }
+    function tileLabel(tile){
+      if(!tile) return '?';
+      if(tile.t==='m') return tile.n+'萬';
+      if(tile.t==='p') return tile.n+'筒';
+      if(tile.t==='s') return tile.n+'索';
+      const zNames = {1:'東',2:'南',3:'西',4:'北',5:'白',6:'発',7:'中'};
+      return zNames[tile.n]||('?'+tile.n);
+    }
+    function tileShort(tile){
+      if(!tile) return '?';
+      if(tile.t==='z'){
+        const z = {1:'東',2:'南',3:'西',4:'北',5:'白',6:'發',7:'中'};
+        return z[tile.n]||'?';
+      }
+      return tile.n + (tile.t==='m'?'m':tile.t==='p'?'p':'s');
+    }
+    function tileClass(tile){
+      if(tile.t==='m') return 'tile man';
+      if(tile.t==='p') return 'tile pin';
+      if(tile.t==='s') return 'tile sou';
+      return 'tile jihai';
+    }
+    function isYaochu(tile){
+      if(tile.t==='z') return true;
+      return tile.n===1 || tile.n===9;
+    }
 
-      const canvas = document.getElementById('game');
-      const ctx = canvas.getContext('2d');
-      const scoreEl = document.getElementById('score');
-      const livesEl = document.getElementById('lives');
-      const overlay = document.getElementById('overlay');
-      const overTitle = document.getElementById('overTitle');
-      const finalScoreEl = document.getElementById('finalScore');
-      const retryBtn = document.getElementById('retry');
-      const retryOverlayBtn = document.getElementById('retryOverlay');
+    // Game state
+    let wall = [];
+    let hands = [[],[],[],[]]; // 0 = player
+    let rivers = [[],[],[],[]];
+    let discards = []; // last discards
+    let doraIndicator = null;
+    let scores = [25000,25000,25000,25000];
+    let currentPlayer = 0; // 0..3
+    let round = 0; // 0 = east1
+    let riichiDeclared = [false,false,false,false];
+    let lastDrawn = [null,null,null,null]; // drawn tile
+    let selectedTileIdx = null;
+    let phase = 'idle'; // idle|dealt|playing|ended
+    let pendingRon = false;
 
-      let state = 'ready';
-      let score = 0;
-      let lives = 3;
-      let bricks = [];
-      let remainingBricks = 0;
-      let particles = [];
-      let trail = [];
+    const elHand = document.getElementById('hand');
+    const elRiver = document.getElementById('river');
+    const elMsg = document.getElementById('message');
+    const elLog = document.getElementById('log');
+    const elRemain = document.getElementById('remainCount');
+    const elDora = document.getElementById('doraDisplay');
+    const elRound = document.getElementById('roundLabel');
+    const elPlayers = document.getElementById('playersBox');
+    const btnDeal = document.getElementById('btnDeal');
+    const btnDraw = document.getElementById('btnDraw');
+    const btnRiichi = document.getElementById('btnRiichi');
+    const btnTsumo = document.getElementById('btnTsumo');
+    const btnRon = document.getElementById('btnRon');
+    const btnPass = document.getElementById('btnPass');
+    const resultBox = document.getElementById('resultBox');
+    const resultTitle = document.getElementById('resultTitle');
+    const resultDetail = document.getElementById('resultDetail');
 
-      const paddle = { cx: W / 2, targetCx: W / 2, w: PADDLE_W, h: PADDLE_H };
-      const ball = {
-        x: W / 2,
-        y: PADDLE_Y - BALL_R - 1,
-        r: BALL_R,
-        vx: 0,
-        vy: 0,
-        speed: BASE_SPEED
-      };
-      const keys = { left: false, right: false };
-      let activePointer = null;
-      let audioCtx = null;
-      let bgGrad = null;
+    function log(s){
+      const d = document.createElement('div');
+      d.textContent = s;
+      elLog.prepend(d);
+    }
 
-      const stars = Array.from({ length: 40 }, function () {
-        return {
-          x: Math.random() * W,
-          y: Math.random() * H,
-          a: 0.15 + Math.random() * 0.45,
-          s: Math.random() < 0.25 ? 2 : 1,
-          phase: Math.random() * Math.PI * 2
-        };
+    function updateUI(){
+      // players
+      const names = ['あなた(東)','CPU南','CPU西','CPU北'];
+      elPlayers.innerHTML = '';
+      for(let i=0;i<4;i++){
+        const div = document.createElement('div');
+        div.className = 'pbox' + (i===currentPlayer?' active':'');
+        div.innerHTML = `<div class="pname">${names[i]}${riichiDeclared[i]?' [リーチ]':''}</div><div class="pscore">${scores[i].toLocaleString()}点</div>`;
+        elPlayers.appendChild(div);
+      }
+      // hand
+      elHand.innerHTML = '';
+      const hand = hands[0].slice();
+      // add drawn tile at end if exists
+      if(lastDrawn[0]) hand.push(lastDrawn[0]);
+      hand.forEach((t, idx) => {
+        const d = document.createElement('div');
+        d.className = tileClass(t) + (selectedTileIdx===idx ? ' selected' : '');
+        d.textContent = tileLabel(t);
+        d.title = tileShort(t);
+        d.addEventListener('click', ()=> onHandTileClick(idx));
+        elHand.appendChild(d);
       });
+      // river
+      elRiver.innerHTML = '';
+      rivers[0].forEach((t, i) => {
+        const d = document.createElement('div');
+        d.className = 'river-tile' + (i===rivers[0].length-1?' latest':'');
+        d.textContent = tileLabel(t);
+        elRiver.appendChild(d);
+      });
+      elRemain.textContent = String(wall.length);
+      elDora.textContent = doraIndicator ? tileLabel(doraIndicator) : '?';
+      elRound.textContent = '東'+(round+1)+'局';
+    }
 
-      function clamp(v, min, max) {
-        return Math.min(max, Math.max(min, v));
+    function onHandTileClick(idx){
+      if(phase!=='playing' || currentPlayer!==0) return;
+      const handCount = hands[0].length + (lastDrawn[0]?1:0);
+      if(idx<0 || idx>=handCount) return;
+      if(selectedTileIdx===idx){
+        // discard this tile
+        discardTile(0, idx);
+        selectedTileIdx = null;
+      } else {
+        selectedTileIdx = idx;
       }
+      updateUI();
+    }
 
-      function setupCanvas() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        canvas.width = W * dpr;
-        canvas.height = H * dpr;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-        bgGrad.addColorStop(0, '#0b0a24');
-        bgGrad.addColorStop(0.55, '#070713');
-        bgGrad.addColorStop(1, '#100a1c');
-      }
-
-      function ensureAudio() {
-        if (!audioCtx) {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (!AC) return;
-          try {
-            audioCtx = new AC();
-          } catch (_) {
-            return;
-          }
+    function deal(){
+      wall = shuffle(makeWall());
+      hands = [[],[],[],[]];
+      rivers = [[],[],[],[]];
+      riichiDeclared = [false,false,false,false];
+      lastDrawn = [null,null,null,null];
+      selectedTileIdx = null;
+      // deal 13 each
+      for(let r=0;r<13;r++){
+        for(let p=0;p<4;p++){
+          hands[p].push(wall.pop());
         }
-        if (audioCtx.state === 'suspended') {
-          audioCtx.resume().catch(function () {});
-        }
       }
+      doraIndicator = wall.pop(); // simple dora indicator
+      currentPlayer = 0;
+      phase = 'dealt';
+      elMsg.textContent = '配牌しました。「ツモ」で開始';
+      btnDeal.disabled = true;
+      btnDraw.disabled = false;
+      btnRiichi.disabled = true;
+      btnTsumo.disabled = true;
+      btnRon.disabled = true;
+      btnPass.disabled = true;
+      resultBox.classList.remove('show');
+      updateUI();
+      log('配牌完了');
+    }
 
-      function beep(freq, dur, type, vol) {
-        if (!audioCtx) return;
-        try {
-          const t = audioCtx.currentTime;
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = type || 'square';
-          osc.frequency.setValueAtTime(freq, t);
-          gain.gain.setValueAtTime(vol || 0.03, t);
-          gain.gain.exponentialRampToValueAtTime(0.0001, t + (dur || 0.06));
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start(t);
-          osc.stop(t + (dur || 0.06));
-        } catch (_) {}
+    function drawTile(p){
+      if(wall.length<=0){
+        elMsg.textContent = '流局（山なし）';
+        phase='ended';
+        return null;
       }
+      const t = wall.pop();
+      lastDrawn[p] = t;
+      updateUI();
+      return t;
+    }
 
-      function playSequence(notes, dur, type) {
-        notes.forEach(function (freq, i) {
-          setTimeout(function () {
-            beep(freq, dur, type, 0.035);
-          }, i * 115);
-        });
-      }
-
-      function updateHUD() {
-        scoreEl.textContent = String(score).padStart(6, '0');
-        livesEl.textContent = lives > 0 ? '●'.repeat(lives) : '—';
-      }
-
-      function createBricks() {
-        const arr = [];
-        const side = 20;
-        const gap = 6;
-        const top = 72;
-        const bh = 24;
-        const bw = (W - side * 2 - gap * (BLOCK_COLS - 1)) / BLOCK_COLS;
-        for (let r = 0; r < BLOCK_ROWS; r++) {
-          for (let c = 0; c < BLOCK_COLS; c++) {
-            arr.push({
-              x: side + c * (bw + gap),
-              y: top + r * (bh + gap),
-              w: bw,
-              h: bh,
-              row: r,
-              color: ROW_COLORS[r % ROW_COLORS.length],
-              points: (BLOCK_ROWS - r) * 10,
-              alive: true
-            });
-          }
-        }
-        return arr;
-      }
-
-      function resetBall() {
-        ball.speed = BASE_SPEED;
-        ball.vx = 0;
-        ball.vy = 0;
-        ball.x = paddle.cx;
-        ball.y = PADDLE_Y - ball.r - 1;
-        trail = [];
-      }
-
-      function resetGame() {
-        score = 0;
-        lives = 3;
-        bricks = createBricks();
-        remainingBricks = bricks.length;
-        particles = [];
-        trail = [];
-        paddle.cx = W / 2;
-        paddle.targetCx = W / 2;
-        resetBall();
-        state = 'ready';
-        overlay.hidden = true;
-        updateHUD();
-      }
-
-      function launchBall() {
-        if (state !== 'ready') return;
-        state = 'playing';
-        ball.x = paddle.cx;
-        ball.y = PADDLE_Y - ball.r - 1;
-        const angle = (Math.random() - 0.5) * 0.5;
-        ball.vx = Math.sin(angle) * ball.speed;
-        ball.vy = -Math.cos(angle) * ball.speed;
-        trail = [];
-        beep(520, 0.07, 'square', 0.035);
-      }
-
-      function endGame(win) {
-        state = win ? 'clear' : 'over';
-        overTitle.textContent = win ? 'STAGE CLEAR!' : 'GAME OVER';
-        overTitle.classList.toggle('win', win);
-        finalScoreEl.textContent = String(score).padStart(6, '0');
-        overlay.hidden = false;
-        if (win) {
-          playSequence([523, 659, 784, 1047], 0.12, 'square');
+    function discardTile(p, idx){
+      const handArr = hands[p].slice();
+      if(lastDrawn[p]) handArr.push(lastDrawn[p]);
+      if(idx<0 || idx>=handArr.length) return;
+      const tile = handArr.splice(idx,1)[0];
+      // set hand (without drawn) = handArr minus? 
+      // handArr currently includes drawn if it was added; easier: rebuild
+      if(lastDrawn[p]){
+        // find which one: if idx == hands[p].length => drawn
+        if(idx === hands[p].length){
+          // discarded drawn tile
+          lastDrawn[p] = null;
         } else {
-          playSequence([330, 262, 196, 131], 0.18, 'sawtooth');
-        }
-      }
-
-      function loseLife() {
-        lives = Math.max(0, lives - 1);
-        updateHUD();
-        beep(140, 0.25, 'sawtooth', 0.04);
-        if (lives <= 0) {
-          endGame(false);
-        } else {
-          state = 'ready';
-          resetBall();
-        }
-      }
-
-      function bouncePaddle() {
-        ball.y = PADDLE_Y - ball.r - 0.5;
-        const hit = clamp((ball.x - paddle.cx) / (paddle.w / 2), -1, 1);
-        ball.speed = Math.min(ball.speed + 12, MAX_SPEED);
-        const angle = hit * (Math.PI / 3);
-        ball.vx = Math.sin(angle) * ball.speed;
-        ball.vy = -Math.cos(angle) * ball.speed;
-        beep(320, 0.05, 'square', 0.035);
-      }
-
-      function circleRect(cx, cy, r, rx, ry, rw, rh) {
-        const nx = Math.max(rx, Math.min(cx, rx + rw));
-        const ny = Math.max(ry, Math.min(cy, ry + rh));
-        const dx = cx - nx;
-        const dy = cy - ny;
-        return dx * dx + dy * dy <= r * r;
-      }
-
-      function spawnParticles(b) {
-        for (let i = 0; i < 8; i++) {
-          particles.push({
-            x: b.x + Math.random() * b.w,
-            y: b.y + Math.random() * b.h,
-            vx: (Math.random() - 0.5) * 220,
-            vy: (Math.random() - 0.5) * 220 - 40,
-            life: 0.35 + Math.random() * 0.25,
-            maxLife: 0.6,
-            color: b.color,
-            size: 2 + Math.random() * 3
+          hands[p] = handArr.filter((x,i)=>{
+            // remove the discarded one: we spliced it, so handArr is after splice
+            return true;
           });
+          // simpler: reconstruct
         }
       }
+      // simpler approach
+      rebuildHandAfterDiscard(p, idx);
+      rivers[p].push(tile);
+      lastDrawn[p] = null;
+      log((p===0?'あなた':('CPU'+p))+' が '+tileLabel(tile)+' を切りました');
+      // check ron by others? (simplified: only player can ron if cpu discards - not implemented deeply)
+      nextTurnAfterDiscard(p, tile);
+    }
 
-      function hitBricks(prevX, prevY) {
-        for (let i = 0; i < bricks.length; i++) {
-          const b = bricks[i];
-          if (!b.alive) continue;
-          if (
-            ball.x + ball.r < b.x ||
-            ball.x - ball.r > b.x + b.w ||
-            ball.y + ball.r < b.y ||
-            ball.y - ball.r > b.y + b.h
-          ) {
-            continue;
-          }
-          if (!circleRect(ball.x, ball.y, ball.r, b.x, b.y, b.w, b.h)) continue;
+    function rebuildHandAfterDiscard(p, idx){
+      const arr = hands[p].slice();
+      if(lastDrawn[p]) arr.push(lastDrawn[p]);
+      arr.splice(idx,1);
+      // if lastDrawn was discarded, that's fine
+      hands[p] = arr;
+      lastDrawn[p] = null;
+    }
 
-          b.alive = false;
-          remainingBricks--;
-          score += b.points;
-          updateHUD();
-          spawnParticles(b);
-          beep(480 + (BLOCK_ROWS - b.row) * 40, 0.05, 'square', 0.035);
+    function nextTurnAfterDiscard(p, tile){
+      // simple: go to next player
+      let np = (p+1)%4;
+      currentPlayer = np;
+      selectedTileIdx = null;
+      updateUI();
+      if(np===0){
+        // player's turn: can draw
+        phase='playing';
+        btnDraw.disabled = wall.length<=0;
+        elMsg.textContent = 'あなたの番：ツモしてください';
+      } else {
+        // CPU turn (simple auto)
+        phase='playing';
+        btnDraw.disabled = true;
+        elMsg.textContent = 'CPUが打牌中...';
+        setTimeout(()=> cpuTurn(np), 500);
+      }
+    }
 
-          const fromTop = prevY + ball.r <= b.y + 0.5;
-          const fromBottom = prevY - ball.r >= b.y + b.h - 0.5;
-          const fromLeft = prevX + ball.r <= b.x + 0.5;
-          const fromRight = prevX - ball.r >= b.x + b.w - 0.5;
-
-          if (fromLeft || fromRight) {
-            ball.vx = -ball.vx;
-          } else if (fromTop || fromBottom) {
-            ball.vy = -ball.vy;
-          } else {
-            ball.vx = -ball.vx;
-            ball.vy = -ball.vy;
-          }
-
-          if (remainingBricks <= 0) {
-            endGame(true);
-          }
+    function cpuTurn(p){
+      if(wall.length<=0){ elMsg.textContent='流局'; phase='ended'; return; }
+      // draw
+      const t = wall.pop();
+      hands[p].push(t);
+      updateUI();
+      // simple AI: discard a random tile (or prefer yaochu)
+      setTimeout(()=>{
+        const idx = chooseCpuDiscard(p);
+        const discarded = hands[p].splice(idx,1)[0];
+        rivers[p].push(discarded);
+        log('CPU'+p+' が '+tileLabel(discarded)+' を切りました');
+        // check if player can ron? (simple): if player hand + discarded forms win (chiitoi or simple) -> allow ron
+        const playerWinByRon = canWinByRon(hands[0].slice(), discarded);
+        if(playerWinByRon){
+          pendingRon = true;
+          btnRon.disabled = false;
+          btnPass.disabled = false;
+          elMsg.textContent = 'ロン可能です！「ロン」または「スキップ」';
+          currentPlayer = 0;
+          updateUI();
           return;
         }
+        currentPlayer = (p+1)%4;
+        if(currentPlayer===0){
+          btnDraw.disabled = wall.length<=0;
+          elMsg.textContent = 'あなたの番：ツモしてください';
+        } else {
+          setTimeout(()=> cpuTurn(currentPlayer), 400);
+        }
+        updateUI();
+      }, 400);
+    }
+
+    function chooseCpuDiscard(p){
+      const hand = hands[p];
+      // prefer to discard yaochu terminal/simple random
+      for(let i=0;i<hand.length;i++){
+        if(isYaochu(hand[i])) return i;
       }
+      return Math.floor(Math.random()*hand.length);
+    }
 
-      function stepBall(dt) {
-        const dist = Math.hypot(ball.vx, ball.vy) * dt;
-        const steps = Math.max(1, Math.ceil(dist / (ball.r * 0.8)));
-        const sdt = dt / steps;
-
-        for (let i = 0; i < steps; i++) {
-          const prevX = ball.x;
-          const prevY = ball.y;
-
-          ball.x += ball.vx * sdt;
-          ball.y += ball.vy * sdt;
-
-          if (ball.x - ball.r < 0) {
-            ball.x = ball.r;
-            ball.vx = Math.abs(ball.vx);
-            beep(210, 0.03, 'square', 0.022);
-          } else if (ball.x + ball.r > W) {
-            ball.x = W - ball.r;
-            ball.vx = -Math.abs(ball.vx);
-            beep(210, 0.03, 'square', 0.022);
-          }
-
-          if (ball.y - ball.r < 0) {
-            ball.y = ball.r;
-            ball.vy = Math.abs(ball.vy);
-            beep(210, 0.03, 'square', 0.022);
-          }
-
-          if (
-            ball.vy > 0 &&
-            circleRect(ball.x, ball.y, ball.r, paddle.cx - paddle.w / 2, PADDLE_Y, paddle.w, paddle.h)
-          ) {
-            bouncePaddle();
-          }
-
-          hitBricks(prevX, prevY);
-          if (state !== 'playing') return;
-
-          if (ball.y - ball.r > H) {
-            loseLife();
-            return;
-          }
-        }
+    // Win checks (simplified)
+    function countTiles(arr){
+      const map = {};
+      for(const t of arr){
+        const k = t.t+t.n;
+        map[k]=(map[k]||0)+1;
       }
-
-      function updateParticles(dt) {
-        for (let i = particles.length - 1; i >= 0; i--) {
-          const p = particles[i];
-          p.life -= dt;
-          if (p.life <= 0) {
-            particles.splice(i, 1);
-            continue;
-          }
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          p.vy += 420 * dt;
-        }
+      return map;
+    }
+    function isChiitoitsu(arr){
+      if(arr.length!==14) return false;
+      const map = countTiles(arr);
+      const keys = Object.keys(map);
+      if(keys.length!==7) return false;
+      for(const k of keys) if(map[k]!==2) return false;
+      return true;
+    }
+    // very small standard check (not full) - fallback: allow if chiitoitsu or all triplets+pair (toitoi)
+    function isToitoi(arr){
+      if(arr.length!==14) return false;
+      const map = countTiles(arr);
+      const vals = Object.values(map);
+      // 4 triplets + 1 pair
+      let pairs=0,trips=0;
+      for(const v of vals){
+        if(v===2) pairs++;
+        else if(v===3) trips++;
+        else if(v===4) trips+=2; // treat quad as 2 trips for simplicity
+        else return false;
       }
-
-      function update(dt) {
-        if (keys.left) paddle.targetCx -= 560 * dt;
-        if (keys.right) paddle.targetCx += 560 * dt;
-        paddle.targetCx = clamp(paddle.targetCx, paddle.w / 2, W - paddle.w / 2);
-
-        const ease = 1 - Math.exp(-dt * 24);
-        paddle.cx += (paddle.targetCx - paddle.cx) * ease;
-        paddle.cx = clamp(paddle.cx, paddle.w / 2, W - paddle.w / 2);
-
-        if (state === 'playing') {
-          stepBall(dt);
-        }
-
-        if (state === 'ready') {
-          ball.x = paddle.cx;
-          ball.y = PADDLE_Y - ball.r - 1;
-        }
-
-        if (state === 'playing') {
-          trail.push({ x: ball.x, y: ball.y });
-          if (trail.length > 9) trail.shift();
-        }
-
-        updateParticles(dt);
-      }
-
-      function roundRectPath(x, y, w, h, r) {
-        ctx.beginPath();
-        ctx.moveTo(x + r, y);
-        ctx.arcTo(x + w, y, x + w, y + h, r);
-        ctx.arcTo(x + w, y + h, x, y + h, r);
-        ctx.arcTo(x, y + h, x, y, r);
-        ctx.arcTo(x, y, x + w, y, r);
-        ctx.closePath();
-      }
-
-      function draw(t) {
-        ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, W, H);
-
-        ctx.strokeStyle = 'rgba(90, 150, 255, 0.055)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        for (let x = 32; x < W; x += 32) {
-          ctx.moveTo(x + 0.5, 0);
-          ctx.lineTo(x + 0.5, H);
-        }
-        for (let y = 32; y < H; y += 32) {
-          ctx.moveTo(0, y + 0.5);
-          ctx.lineTo(W, y + 0.5);
-        }
-        ctx.stroke();
-
-        for (let i = 0; i < stars.length; i++) {
-          const s = stars[i];
-          const a = s.a * (0.6 + 0.4 * Math.sin(t * 2 + s.phase));
-          ctx.fillStyle = 'rgba(180, 220, 255, ' + a.toFixed(3) + ')';
-          ctx.fillRect(s.x, s.y, s.s, s.s);
-        }
-
-        for (let i = 0; i < bricks.length; i++) {
-          const b = bricks[i];
-          if (!b.alive) continue;
-          ctx.save();
-          ctx.shadowColor = b.color;
-          ctx.shadowBlur = 10;
-          ctx.fillStyle = b.color;
-          ctx.fillRect(b.x, b.y, b.w, b.h);
-          ctx.restore();
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
-          ctx.fillRect(b.x + 2, b.y + 2, b.w - 4, 3);
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-          ctx.fillRect(b.x + 2, b.y + b.h - 5, b.w - 4, 3);
-        }
-
-        for (let i = 0; i < particles.length; i++) {
-          const p = particles[i];
-          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-          ctx.fillStyle = p.color;
-          ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
-        }
-        ctx.globalAlpha = 1;
-
-        for (let i = 0; i < trail.length; i++) {
-          const p = trail[i];
-          const f = (i + 1) / trail.length;
-          ctx.fillStyle = 'rgba(255, 230, 109, ' + (f * 0.28).toFixed(3) + ')';
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, ball.r * f, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        const px = paddle.cx - paddle.w / 2;
-        ctx.save();
-        ctx.shadowColor = '#2ee6ff';
-        ctx.shadowBlur = 14;
-        const pg = ctx.createLinearGradient(0, PADDLE_Y, 0, PADDLE_Y + paddle.h);
-        pg.addColorStop(0, '#aef9ff');
-        pg.addColorStop(0.45, '#2ee6ff');
-        pg.addColorStop(1, '#0a6e96');
-        ctx.fillStyle = pg;
-        roundRectPath(px, PADDLE_Y, paddle.w, paddle.h, 6);
-        ctx.fill();
-        ctx.restore();
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-        ctx.fillRect(px + 8, PADDLE_Y + 2, paddle.w - 16, 2);
-
-        ctx.save();
-        ctx.shadowColor = '#ffe66d';
-        ctx.shadowBlur = 18;
-        ctx.fillStyle = '#fffbe0';
-        ctx.beginPath();
-        ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        if (state === 'ready') {
-          const alpha = 0.55 + 0.45 * Math.sin(t * 5);
-          ctx.save();
-          ctx.globalAlpha = alpha;
-          ctx.fillStyle = '#e8f4ff';
-          ctx.font = 'bold 16px "Courier New", monospace';
-          ctx.textAlign = 'center';
-          ctx.shadowColor = '#2ee6ff';
-          ctx.shadowBlur = 12;
-          ctx.fillText('TAP OR CLICK TO START', W / 2, 360);
-          ctx.restore();
+      return pairs===1 && (trips===4);
+    }
+    function isAllHonorsOrSimpleCheck(arr){
+      // not a full yaku checker, just helper
+      return arr;
+    }
+    function hasYakuhai(arr){
+      // check triplets of dragons or seat winds (simple: any triplet of z5,z6,z7)
+      const map = countTiles(arr);
+      for(const k of Object.keys(map)){
+        if(map[k]>=3){
+          const tchar = k[0]; const n = parseInt(k.slice(1));
+          if(tchar==='z' && n>=5) return true; // dragons
         }
       }
-
-      function setPaddleFromClientX(clientX) {
-        const rect = canvas.getBoundingClientRect();
-        if (rect.width <= 0) return;
-        const x = ((clientX - rect.left) / rect.width) * W;
-        paddle.targetCx = clamp(x, paddle.w / 2, W - paddle.w / 2);
+      return false;
+    }
+    function isTanyao(arr){
+      for(const t of arr) if(isYaochu(t)) return false;
+      return true;
+    }
+    function isHonitsu(arr){
+      const suits = new Set();
+      let hasHonor=false;
+      for(const t of arr){
+        if(t.t==='z') hasHonor=true;
+        else suits.add(t.t);
       }
+      return suits.size===1 && hasHonor;
+    }
+    function isChinitsu(arr){
+      const suits = new Set();
+      for(const t of arr){
+        if(t.t==='z') return false;
+        suits.add(t.t);
+      }
+      return suits.size===1;
+    }
+    function countDora(arr){
+      if(!doraIndicator) return 0;
+      // dora is next of indicator (simple)
+      let cnt=0;
+      const d = nextDora(doraIndicator);
+      for(const t of arr){
+        if(t.t===d.t && t.n===d.n) cnt++;
+      }
+      return cnt;
+    }
+    function nextDora(ind){
+      if(ind.t==='z'){
+        // 1-4 wind rotate, 5-7 dragon rotate
+        if(ind.n>=1 && ind.n<=4) return {t:'z', n: ind.n===4?1:ind.n+1};
+        if(ind.n>=5 && ind.n<=7) return {t:'z', n: ind.n===7?5:ind.n+1};
+      } else {
+        return {t:ind.t, n: ind.n===9?1:ind.n+1};
+      }
+      return ind;
+    }
 
-      canvas.addEventListener('pointerdown', function (e) {
-        if (e.pointerType === 'mouse' && e.button !== 0) return;
-        activePointer = e.pointerId;
-        if (canvas.setPointerCapture) {
-          try {
-            canvas.setPointerCapture(e.pointerId);
-          } catch (_) {}
+    function evaluateWin(handArr, isRiichi){
+      // handArr is 14 tiles
+      const yaku = [];
+      const dora = countDora(handArr);
+      if(isRiichi) yaku.push({name:'リーチ', han:1});
+      if(isTanyao(handArr)) yaku.push({name:'タンヤオ', han:1});
+      if(hasYakuhai(handArr)) yaku.push({name:'役牌', han:1});
+      if(isToitoi(handArr)) yaku.push({name:'トイトイ', han:2});
+      if(isChiitoitsu(handArr)) yaku.push({name:'チートイツ', han:2});
+      if(isHonitsu(handArr)) yaku.push({name:'ホンイツ', han:3});
+      if(isChinitsu(handArr)) yaku.push({name:'チンイツ', han:6});
+      if(dora>0) yaku.push({name:'ドラ', han:dora});
+      // need at least 1 yaku (or riichi+dora?) 
+      const totalHan = yaku.reduce((s,y)=>s+y.han,0);
+      return {yaku, totalHan, dora};
+    }
+
+    function canWinByRon(hand, discardTileObj){
+      const arr = hand.slice();
+      arr.push(discardTileObj);
+      // check chiitoi or toitoi (simple forms) — for full standard would need meld check
+      if(isChiitoitsu(arr) || isToitoi(arr)) return true;
+      // try basic standard win (4 melds + pair) - quick attempt
+      if(canFormStandardWin(arr)) return true;
+      return false;
+    }
+    function canTsumoWin(){
+      const arr = hands[0].slice();
+      if(lastDrawn[0]) arr.push(lastDrawn[0]);
+      if(isChiitoitsu(arr) || isToitoi(arr)) return true;
+      if(canFormStandardWin(arr)) return true;
+      return false;
+    }
+
+    // minimal standard win check (4 sets + pair)
+    function canFormStandardWin(arr){
+      if(arr.length!==14) return false;
+      const map = countTiles(arr);
+      // try each possible pair
+      for(const k of Object.keys(map)){
+        if(map[k]>=2){
+          const map2 = Object.assign({}, map);
+          map2[k]-=2;
+          if(map2[k]===0) delete map2[k];
+          if(canRemoveMelds(map2)) return true;
         }
-        ensureAudio();
-        setPaddleFromClientX(e.clientX);
-        if (state === 'ready') launchBall();
-        e.preventDefault();
-      });
-
-      canvas.addEventListener('pointermove', function (e) {
-        if (e.pointerType === 'mouse' || activePointer === e.pointerId) {
-          if (state === 'playing' || state === 'ready') {
-            setPaddleFromClientX(e.clientX);
-          }
+      }
+      return false;
+    }
+    function canRemoveMelds(map){
+      // find a key
+      const keys = Object.keys(map).sort();
+      if(keys.length===0) return true;
+      const k = keys[0];
+      const count = map[k];
+      if(count<=0){ delete map[k]; return canRemoveMelds(map); }
+      // try triplet
+      if(count>=3){
+        map[k]-=3;
+        if(map[k]===0) delete map[k];
+        if(canRemoveMelds(map)) return true;
+        map[k]+=3;
+      }
+      // try sequence (only m/p/s)
+      const tchar = k[0];
+      const n = parseInt(k.slice(1));
+      if(tchar==='m'||tchar==='p'||tchar==='s'){
+        const k2 = tchar+(n+1);
+        const k3 = tchar+(n+2);
+        if(map[k2]&&map[k3]&&map[k2]>0&&map[k3]>0){
+          map[k]--; map[k2]--; map[k3]--;
+          if(map[k]===0) delete map[k];
+          if(map[k2]===0) delete map[k2];
+          if(map[k3]===0) delete map[k3];
+          if(canRemoveMelds(map)) return true;
+          map[k]++; map[k2]++; map[k3]++;
         }
-      });
-
-      function releasePointer(e) {
-        if (activePointer === e.pointerId) activePointer = null;
       }
-      canvas.addEventListener('pointerup', releasePointer);
-      canvas.addEventListener('pointercancel', releasePointer);
+      return false;
+    }
 
-      window.addEventListener('keydown', function (e) {
-        if (e.key === 'ArrowLeft') {
-          keys.left = true;
-          e.preventDefault();
-        } else if (e.key === 'ArrowRight') {
-          keys.right = true;
-          e.preventDefault();
-        } else if (e.code === 'Space' && state === 'ready') {
-          ensureAudio();
-          launchBall();
-          e.preventDefault();
-        }
-      });
-
-      window.addEventListener('keyup', function (e) {
-        if (e.key === 'ArrowLeft') keys.left = false;
-        else if (e.key === 'ArrowRight') keys.right = false;
-      });
-
-      window.addEventListener('blur', function () {
-        keys.left = false;
-        keys.right = false;
-        activePointer = null;
-      });
-
-      function handleRetry() {
-        ensureAudio();
-        resetGame();
+    function doTsumo(){
+      if(currentPlayer!==0) return;
+      const arr = hands[0].slice();
+      if(lastDrawn[0]) arr.push(lastDrawn[0]);
+      // check win
+      const win = isChiitoitsu(arr) || isToitoi(arr) || canFormStandardWin(arr);
+      if(!win){ elMsg.textContent='和了形ではありません'; return; }
+      const res = evaluateWin(arr, riichiDeclared[0]);
+      if(res.totalHan<=0 && !riichiDeclared[0]){
+        elMsg.textContent='役がありません（リーチ/役/ドラなどが必要）';
+        return;
       }
-      retryBtn.addEventListener('click', handleRetry);
-      retryOverlayBtn.addEventListener('click', handleRetry);
+      // simple score: han*1000 (very rough)
+      const pts = Math.max(1000, res.totalHan*2000);
+      scores[0]+=pts; scores[1]-=Math.floor(pts/3); scores[2]-=Math.floor(pts/3); scores[3]-=Math.floor(pts/3);
+      showResult('ツモ和了！', res, pts);
+      phase='ended';
+      btnDraw.disabled=true; btnTsumo.disabled=true; btnRiichi.disabled=true;
+      log('ツモ和了 '+pts+'点');
+      updateUI();
+    }
 
-      let lastTime = performance.now();
-      function loop(now) {
-        const dt = Math.min(Math.max((now - lastTime) / 1000, 0), 0.033);
-        lastTime = now;
-        update(dt);
-        draw(now / 1000);
-        requestAnimationFrame(loop);
-      }
+    function doRon(){
+      if(!pendingRon) return;
+      // player ron on last discard (from previous cpu) - simplified: use rivers of last player? 
+      // For simplicity, we stored context not fully; handle basic: check last discarded by (currentPlayer-1+4)%4
+      const fromP = (currentPlayer-1+4)%4;
+      const discard = rivers[fromP][rivers[fromP].length-1];
+      const arr = hands[0].slice();
+      arr.push(discard);
+      const win = isChiitoitsu(arr) || isToitoi(arr) || canFormStandardWin(arr);
+      if(!win){ elMsg.textContent='ロン不可'; pendingRon=false; btnRon.disabled=true; btnPass.disabled=true; return; }
+      const res = evaluateWin(arr, riichiDeclared[0]);
+      if(res.totalHan<=0 && !riichiDeclared[0]){ elMsg.textContent='役なし'; pendingRon=false; btnRon.disabled=true; btnPass.disabled=true; return; }
+      const pts = Math.max(1000, res.totalHan*3000);
+      scores[0]+=pts; scores[fromP]-=pts;
+      showResult('ロン和了！', res, pts);
+      pendingRon=false;
+      phase='ended';
+      btnRon.disabled=true; btnPass.disabled=true; btnDraw.disabled=true; btnTsumo.disabled=true; btnRiichi.disabled=true;
+      log('ロン和了 '+pts+'点');
+      updateUI();
+    }
 
-      setupCanvas();
-      resetGame();
-      requestAnimationFrame(loop);
-    })();
+    function doRiichi(){
+      if(currentPlayer!==0 || riichiDeclared[0]) return;
+      if(lastDrawn[0]===null){ elMsg.textContent='ツモ後にリーチできます'; return; }
+      riichiDeclared[0]=true;
+      elMsg.textContent='リーチ宣言！（簡易）';
+      btnRiichi.disabled=true;
+      log('あなたがリーチ');
+      updateUI();
+    }
+
+    function showResult(title, res, pts){
+      resultTitle.textContent = title;
+      let html = `<div>点数: <b>${pts.toLocaleString()}点</b>（簡易計算）</div>`;
+      html += '<div>役:</div><ul>';
+      for(const y of res.yaku) html += `<li>${y.name} ${y.han}翻</li>`;
+      html += `</ul><div>合計: ${res.totalHan}翻 / ドラ${res.dora}</div>`;
+      resultDetail.innerHTML = html;
+      resultBox.classList.add('show');
+    }
+
+    // Buttons
+    btnDeal.addEventListener('click', deal);
+    btnDraw.addEventListener('click', ()=>{
+      if(currentPlayer!==0 || phase==='ended') return;
+      if(lastDrawn[0]){ elMsg.textContent='すでにツモしています'; return; }
+      const t = drawTile(0);
+      if(!t) return;
+      phase='playing';
+      btnDraw.disabled=true;
+      btnRiichi.disabled = riichiDeclared[0];
+      btnTsumo.disabled = !canTsumoWin();
+      elMsg.textContent='打牌する牌を選んで2回タップ';
+      updateUI();
+    });
+    btnTsumo.addEventListener('click', doTsumo);
+    btnRiichi.addEventListener('click', doRiichi);
+    btnRon.addEventListener('click', doRon);
+    btnPass.addEventListener('click', ()=>{
+      pendingRon=false;
+      btnRon.disabled=true;
+      btnPass.disabled=true;
+      elMsg.textContent='ロンを見送りました';
+      // continue cpu turn flow roughly
+      const np = (currentPlayer)%4;
+      if(np!==0){ setTimeout(()=>cpuTurn(np),300); }
+      updateUI();
+    });
+
+    updateUI();
+  })();
   </script>
 </body>
 </html>
