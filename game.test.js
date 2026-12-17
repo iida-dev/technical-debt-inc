@@ -1,71 +1,134 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  HUMAN, CPU, createInitialState, legalMoves, applyMove, getWinner, chooseCpuMove
+  HUMAN, CPU, HAND_TYPES, createInitialState, legalMoves, applyMove, getWinner,
+  isInCheck, isDrawByRepetition, positionKey, chooseCpuMove
 } from './game.js';
 
-test('starts with the standard 3 by 4 setup and legal first moves', () => {
+const emptyState = () => ({
+  board: Array(81).fill(null),
+  hands: {
+    [HUMAN]: Object.fromEntries(HAND_TYPES.map(type => [type, 0])),
+    [CPU]: Object.fromEntries(HAND_TYPES.map(type => [type, 0]))
+  },
+  turn: HUMAN,
+  history: []
+});
+const put = (state, row, col, type, side, promoted = false) => {
+  state.board[row * 9 + col] = { type, side, promoted };
+};
+
+test('starts with the standard 9 by 9 shogi setup and nine legal pawn moves', () => {
   const state = createInitialState();
-  assert.equal(state.board.length, 12);
-  assert.equal(state.board.filter(Boolean).length, 8);
-  assert.equal(state.turn, HUMAN);
-  assert.deepEqual(legalMoves(state).map(move => [move.from, move.to]), [[7, 4], [10, 6], [10, 8], [11, 8]]);
+  assert.equal(state.board.length, 81);
+  assert.equal(state.board.filter(Boolean).length, 40);
+  assert.equal(state.board[0].type, 'lance');
+  assert.equal(state.board[4].type, 'king');
+  assert.equal(state.board[10].type, 'rook');
+  assert.equal(state.board[16].type, 'bishop');
+  assert.equal(state.board[64].type, 'bishop');
+  assert.equal(state.board[70].type, 'rook');
+  const pawnMoves = legalMoves(state)
+    .filter(move => move.from >= 54 && move.from <= 62)
+    .map(move => [move.from, move.to]);
+  assert.deepEqual(pawnMoves, Array.from({ length: 9 }, (_, col) => [54 + col, 45 + col]));
 });
 
-test('captured pieces change sides and can be dropped back onto the board', () => {
-  let state = createInitialState();
-  state.board[4] = { side: CPU, type: 'chick' };
-  state.board[1] = null;
-  state = { ...state, turn: HUMAN };
-  state = applyMove(state, { from: 7, to: 4 });
-  assert.equal(state.hands[HUMAN].chick, 1);
-  state.turn = HUMAN;
-  const drop = legalMoves(state).find(move => move.from === null && move.drop === 'chick');
-  assert.ok(drop);
-  state = applyMove(state, drop);
-  assert.equal(state.board[drop.to].side, HUMAN);
-  assert.equal(state.hands[HUMAN].chick, undefined);
-});
-
-test('promotes a chick on the far rank and returns captured hens as chicks', () => {
-  let state = createInitialState();
-  state.board[7] = null;
-  state.board[4] = { side: HUMAN, type: 'chick' };
-  state.board[1] = { side: CPU, type: 'hen' };
-  state.turn = HUMAN;
-  state = applyMove(state, { from: 4, to: 1 });
-  assert.deepEqual(state.board[1], { side: HUMAN, type: 'hen' });
-  assert.equal(state.hands[HUMAN].chick, 1);
-});
-
-test('does not allow a move that leaves the lion attacked', () => {
-  const state = createInitialState();
-  state.board[4] = { side: CPU, type: 'giraffe' };
-  state.board[7] = null;
+test('supports shogi movement directions for both sides', () => {
+  const state = emptyState();
+  put(state, 8, 8, 'king', HUMAN);
+  put(state, 0, 0, 'king', CPU);
+  put(state, 4, 4, 'knight', HUMAN);
+  put(state, 4, 3, 'pawn', CPU);
+  put(state, 4, 5, 'pawn', CPU);
   const moves = legalMoves(state, HUMAN);
-  assert.ok(!moves.some(move => move.from === 10 && move.to === 7));
+  assert.ok(moves.some(move => move.from === 40 && move.to === 21));
+  assert.ok(moves.some(move => move.from === 40 && move.to === 23));
+  assert.ok(!moves.some(move => move.from === 40 && move.to === 47));
 });
 
-test('disallows a chick drop in a file that already has an unpromoted chick', () => {
+test('allows optional promotion in the enemy camp and forces promotion on the last rank', () => {
+  const state = emptyState();
+  put(state, 8, 4, 'king', HUMAN);
+  put(state, 0, 4, 'king', CPU);
+  put(state, 3, 3, 'silver', HUMAN);
+  put(state, 1, 2, 'pawn', HUMAN);
+  const moves = legalMoves(state, HUMAN);
+  assert.deepEqual(
+    moves.filter(move => move.from === 30 && move.to === 21).map(move => move.promote).sort(),
+    [false, true]
+  );
+  assert.ok(moves.some(move => move.from === 11 && move.to === 2 && move.promote));
+  assert.ok(!moves.some(move => move.from === 11 && move.to === 2 && !move.promote));
+});
+
+test('captured promoted pieces return to hand unpromoted and can be dropped', () => {
+  const state = emptyState();
+  put(state, 8, 8, 'king', HUMAN);
+  put(state, 0, 0, 'king', CPU);
+  put(state, 4, 4, 'rook', HUMAN);
+  put(state, 4, 2, 'pawn', CPU, true);
+  const capture = legalMoves(state).find(move => move.from === 40 && move.to === 38);
+  assert.ok(capture);
+  const afterCapture = applyMove(state, capture);
+  assert.equal(afterCapture.hands[HUMAN].pawn, 1);
+  afterCapture.turn = HUMAN;
+  const drop = legalMoves(afterCapture).find(move => move.from === null && move.drop === 'pawn');
+  assert.ok(drop);
+  assert.equal(applyMove(afterCapture, drop).board[drop.to].type, 'pawn');
+});
+
+test('enforces nifu and dead-rank restrictions on drops', () => {
+  const state = emptyState();
+  put(state, 8, 8, 'king', HUMAN);
+  put(state, 0, 0, 'king', CPU);
+  put(state, 5, 4, 'pawn', HUMAN);
+  state.hands[HUMAN].pawn = 1;
+  state.hands[HUMAN].knight = 1;
+  const moves = legalMoves(state);
+  assert.ok(!moves.some(move => move.drop === 'pawn' && move.to % 9 === 4));
+  assert.ok(!moves.some(move => move.drop === 'pawn' && Math.floor(move.to / 9) === 0));
+  assert.ok(!moves.some(move => move.drop === 'knight' && Math.floor(move.to / 9) <= 1));
+});
+
+test('rejects moves that leave the king in check', () => {
+  const state = emptyState();
+  put(state, 8, 4, 'king', HUMAN);
+  put(state, 0, 0, 'king', CPU);
+  put(state, 4, 4, 'rook', CPU);
+  put(state, 6, 4, 'silver', HUMAN);
+  state.turn = HUMAN;
+  assert.equal(isInCheck(state, HUMAN), false);
+  const moves = legalMoves(state);
+  assert.ok(!moves.some(move => move.from === 58 && [48, 50, 65, 67].includes(move.to)));
+});
+
+test('rejects pawn-drop checkmate and recognizes fourfold repetition draws', () => {
+  const mate = emptyState();
+  put(mate, 0, 4, 'king', CPU);
+  put(mate, 8, 8, 'king', HUMAN);
+  put(mate, 1, 2, 'gold', HUMAN);
+  put(mate, 2, 3, 'gold', HUMAN);
+  put(mate, 1, 6, 'gold', HUMAN);
+  put(mate, 2, 5, 'gold', HUMAN);
+  mate.hands[HUMAN].pawn = 1;
+  const pawnDropMate = legalMoves(mate).find(move => move.drop === 'pawn' && move.to === 13);
+  assert.equal(pawnDropMate, undefined);
+
+  const repeated = emptyState();
+  put(repeated, 8, 8, 'king', HUMAN);
+  put(repeated, 0, 0, 'king', CPU);
+  const key = positionKey(repeated);
+  repeated.history = Array.from({ length: 4 }, () => ({ key, side: HUMAN, gaveCheck: false }));
+  assert.equal(isDrawByRepetition(repeated), true);
+  assert.equal(getWinner(repeated), null);
+});
+
+test('CPU selects one of its legal moves', () => {
   const state = createInitialState();
-  state.hands[HUMAN].chick = 1;
-  const drops = legalMoves(state, HUMAN).filter(move => move.from === null && move.drop === 'chick');
-  assert.ok(drops.every(move => move.to % 3 !== 1));
-});
-
-test('wins when the lion reaches the far rank and the opponent cannot capture it', () => {
-  const state = createInitialState();
-  state.board = Array(12).fill(null);
-  state.board[1] = { side: HUMAN, type: 'lion' };
-  state.board[10] = { side: CPU, type: 'lion' };
-  state.turn = CPU;
-  assert.equal(getWinner(state), HUMAN);
-});
-
-test('the CPU can select a legal response', () => {
-  let state = createInitialState();
-  state = applyMove(state, legalMoves(state)[0]);
-  const move = chooseCpuMove(state);
-  assert.ok(legalMoves(state, CPU).some(candidate => candidate.from === move.from && candidate.to === move.to));
+  const move = chooseCpuMove({ ...state, turn: CPU });
+  assert.ok(legalMoves(state, CPU).some(candidate =>
+    candidate.from === move.from && candidate.to === move.to && candidate.promote === move.promote
+  ));
   assert.equal(getWinner(state), null);
 });

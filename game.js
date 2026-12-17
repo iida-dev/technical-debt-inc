@@ -1,91 +1,135 @@
 export const HUMAN = 1;
 export const CPU = -1;
-export const PIECE_TYPES = ['lion', 'giraffe', 'elephant', 'chick', 'hen'];
+export const BOARD_SIZE = 9;
+export const PIECE_TYPES = ['king', 'rook', 'bishop', 'gold', 'silver', 'knight', 'lance', 'pawn'];
+export const HAND_TYPES = ['rook', 'bishop', 'gold', 'silver', 'knight', 'lance', 'pawn'];
 
-const VALUES = { lion: 1000, giraffe: 7, elephant: 6, hen: 5, chick: 2 };
-const SIZE = 3;
-const ROWS = 4;
-
+const MATERIAL = { king: 0, rook: 1000, bishop: 850, gold: 600, silver: 500, knight: 350, lance: 300, pawn: 100 };
+const PROMOTED_VALUE = { rook: 300, bishop: 280, gold: 0, silver: 180, knight: 220, lance: 180, pawn: 180 };
+const SIZE = BOARD_SIZE;
 const indexOf = (row, col) => row * SIZE + col;
-const coordinates = index => [Math.floor(index / SIZE), index % SIZE];
-const inside = (row, col) => row >= 0 && row < ROWS && col >= 0 && col < SIZE;
+const rowOf = square => Math.floor(square / SIZE);
+const colOf = square => square % SIZE;
+const inside = (row, col) => row >= 0 && row < SIZE && col >= 0 && col < SIZE;
+const zone = (side, row) => side === HUMAN ? row <= 2 : row >= 6;
 
-function offsets(piece, side) {
-  const forward = side === HUMAN ? -1 : 1;
-  if (piece.type === 'lion') {
-    return [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
-  }
-  if (piece.type === 'giraffe') return [[-1, 0], [0, -1], [0, 1], [1, 0]];
-  if (piece.type === 'elephant') return [[-1, -1], [-1, 1], [1, -1], [1, 1]];
-  if (piece.type === 'hen' || piece.promoted) {
-    return [[forward, -1], [forward, 0], [forward, 1], [0, -1], [0, 1], [-forward, 0]];
-  }
-  return [[forward, 0]];
+function piece(type, side, promoted = false) {
+  return { type, side, promoted };
 }
 
 export function createInitialState() {
-  const board = Array(ROWS * SIZE).fill(null);
-  board[indexOf(0, 0)] = { side: CPU, type: 'giraffe' };
-  board[indexOf(0, 1)] = { side: CPU, type: 'lion' };
-  board[indexOf(0, 2)] = { side: CPU, type: 'elephant' };
-  board[indexOf(1, 1)] = { side: CPU, type: 'chick' };
-  board[indexOf(2, 1)] = { side: HUMAN, type: 'chick' };
-  board[indexOf(3, 0)] = { side: HUMAN, type: 'elephant' };
-  board[indexOf(3, 1)] = { side: HUMAN, type: 'lion' };
-  board[indexOf(3, 2)] = { side: HUMAN, type: 'giraffe' };
-  return {
+  const board = Array(SIZE * SIZE).fill(null);
+  const backRank = ['lance', 'knight', 'silver', 'gold', 'king', 'gold', 'silver', 'knight', 'lance'];
+  backRank.forEach((type, col) => {
+    board[indexOf(0, col)] = piece(type, CPU);
+    board[indexOf(8, col)] = piece(type, HUMAN);
+    board[indexOf(2, col)] = piece('pawn', CPU);
+    board[indexOf(6, col)] = piece('pawn', HUMAN);
+  });
+  board[indexOf(1, 1)] = piece('rook', CPU);
+  board[indexOf(1, 7)] = piece('bishop', CPU);
+  board[indexOf(7, 1)] = piece('bishop', HUMAN);
+  board[indexOf(7, 7)] = piece('rook', HUMAN);
+  const state = {
     board,
-    hands: { [HUMAN]: {}, [CPU]: {} },
-    turn: HUMAN
+    hands: { [HUMAN]: emptyHand(), [CPU]: emptyHand() },
+    turn: HUMAN,
+    history: []
   };
+  state.history.push({ key: positionKey(state), side: null, gaveCheck: false });
+  return state;
 }
 
-function attackSquares(state, from, piece) {
-  const [row, col] = coordinates(from);
-  return offsets(piece, piece.side)
+function emptyHand() {
+  return Object.fromEntries(HAND_TYPES.map(type => [type, 0]));
+}
+
+function directionsFor(piece, side) {
+  const forward = side === HUMAN ? -1 : 1;
+  const gold = [[forward, -1], [forward, 0], [forward, 1], [0, -1], [0, 1], [-forward, 0]];
+  if (piece.type === 'king') return { steps: [-1, 0, 1].flatMap(dr => [-1, 0, 1].filter(dc => dr || dc).map(dc => [dr, dc])) };
+  if (piece.type === 'rook') return { slides: [[-1, 0], [1, 0], [0, -1], [0, 1]] };
+  if (piece.type === 'bishop') return { slides: [[-1, -1], [-1, 1], [1, -1], [1, 1]] };
+  if (piece.type === 'gold' || (piece.promoted && ['silver', 'knight', 'lance', 'pawn'].includes(piece.type))) return { steps: gold };
+  if (piece.type === 'silver') return { steps: [[forward, -1], [forward, 0], [forward, 1], [-forward, -1], [-forward, 1]] };
+  if (piece.type === 'knight') return { steps: [[forward * 2, -1], [forward * 2, 1]] };
+  if (piece.type === 'lance') return { slides: [[forward, 0]] };
+  if (piece.type === 'pawn') return { steps: [[forward, 0]] };
+  return { steps: [] };
+}
+
+function attackedSquares(state, from, currentPiece) {
+  const row = rowOf(from);
+  const col = colOf(from);
+  const { steps = [], slides = [] } = directionsFor(currentPiece, currentPiece.side);
+  const result = steps
     .map(([dr, dc]) => [row + dr, col + dc])
     .filter(([r, c]) => inside(r, c))
     .map(([r, c]) => indexOf(r, c));
+  for (const [dr, dc] of slides) {
+    let r = row + dr;
+    let c = col + dc;
+    while (inside(r, c)) {
+      const target = indexOf(r, c);
+      result.push(target);
+      if (state.board[target]) break;
+      r += dr;
+      c += dc;
+    }
+  }
+  return result;
 }
 
-function isAttacked(state, square, bySide) {
-  return state.board.some((piece, from) =>
-    piece?.side === bySide && attackSquares(state, from, piece).includes(square)
+function kingSquare(state, side) {
+  return state.board.findIndex(currentPiece => currentPiece?.side === side && currentPiece.type === 'king');
+}
+
+export function isInCheck(state, side) {
+  const king = kingSquare(state, side);
+  if (king < 0) return true;
+  return state.board.some((currentPiece, from) =>
+    currentPiece?.side === -side && attackedSquares(state, from, currentPiece).includes(king)
   );
-}
-
-function findLion(state, side) {
-  return state.board.findIndex(piece => piece?.side === side && piece.type === 'lion');
 }
 
 function pseudoMoves(state, side) {
   const moves = [];
   for (let from = 0; from < state.board.length; from++) {
-    const piece = state.board[from];
-    if (!piece || piece.side !== side) continue;
-    for (const to of attackSquares(state, from, piece)) {
-      if (state.board[to]?.side !== side) moves.push({ from, to });
+    const currentPiece = state.board[from];
+    if (!currentPiece || currentPiece.side !== side) continue;
+    for (const to of attackedSquares(state, from, currentPiece)) {
+      const target = state.board[to];
+      if (target?.side === side || target?.type === 'king') continue;
+      const canPromote = currentPiece.type !== 'king' && currentPiece.type !== 'gold' && !currentPiece.promoted &&
+        (zone(side, rowOf(from)) || zone(side, rowOf(to)));
+      const mustPromote = mustPromoteOnArrival(currentPiece.type, side, rowOf(to));
+      if (canPromote && !mustPromote) moves.push({ from, to, promote: false });
+      moves.push({ from, to, promote: canPromote });
     }
   }
 
   const hand = state.hands[side];
-  for (const type of PIECE_TYPES) {
+  for (const type of HAND_TYPES) {
     if (!hand[type]) continue;
     for (let to = 0; to < state.board.length; to++) {
-      if (state.board[to]) continue;
-      const [row, col] = coordinates(to);
-      if (type === 'chick') {
-        const lastRow = side === HUMAN ? 0 : ROWS - 1;
-        if (row === lastRow) continue;
-        const hasChickInFile = state.board.some((piece, square) =>
-          piece?.side === side && piece.type === 'chick' && !piece.promoted && square % SIZE === col
-        );
-        if (hasChickInFile) continue;
-      }
-      moves.push({ from: null, to, drop: type });
+      if (state.board[to] || mustPromoteOnArrival(type, side, rowOf(to))) continue;
+      if (type === 'pawn' && hasUnpromotedPawnInFile(state, side, colOf(to))) continue;
+      moves.push({ from: null, to, drop: type, promote: false });
     }
   }
   return moves;
+}
+
+function mustPromoteOnArrival(type, side, row) {
+  const distanceFromEnd = side === HUMAN ? row : SIZE - 1 - row;
+  return ((type === 'pawn' || type === 'lance') && distanceFromEnd === 0) ||
+    (type === 'knight' && distanceFromEnd <= 1);
+}
+
+function hasUnpromotedPawnInFile(state, side, col) {
+  return state.board.some((currentPiece, square) =>
+    currentPiece?.side === side && currentPiece.type === 'pawn' && !currentPiece.promoted && colOf(square) === col
+  );
 }
 
 export function applyMove(state, move) {
@@ -97,90 +141,107 @@ export function applyMove(state, move) {
   const side = state.turn;
   if (move.from === null) {
     hands[side][move.drop]--;
-    if (hands[side][move.drop] === 0) delete hands[side][move.drop];
-    board[move.to] = { side, type: move.drop };
+    board[move.to] = piece(move.drop, side);
   } else {
-    const piece = { ...board[move.from] };
+    const moving = { ...board[move.from], promoted: board[move.from].promoted || move.promote };
     const captured = board[move.to];
     if (captured) {
-      const capturedType = captured.type === 'hen' || captured.promoted ? 'chick' : captured.type;
-      hands[side][capturedType] = (hands[side][capturedType] || 0) + 1;
+      hands[side][captured.type]++;
     }
     board[move.from] = null;
-    const [row] = coordinates(move.to);
-    const lastRow = side === HUMAN ? 0 : ROWS - 1;
-    if (piece.type === 'chick' && row === lastRow) piece.type = 'hen';
-    board[move.to] = piece;
+    board[move.to] = moving;
   }
-  return { board, hands, turn: -side };
+  const next = { board, hands, turn: -side, history: state.history || [] };
+  next.history = [...next.history, { key: positionKey(next), side, gaveCheck: isInCheck(next, -side) }];
+  return next;
 }
 
-export function legalMoves(state, side = state.turn) {
-  const moves = pseudoMoves(state, side);
-  return moves.filter(move => {
+export function legalMoves(state, side = state.turn, includePawnDropMate = true) {
+  const moves = pseudoMoves({ ...state, turn: side }, side).filter(move => {
     const next = applyMove({ ...state, turn: side }, move);
-    const ownLion = findLion(next, side);
-    if (ownLion < 0) return true;
-    return !isAttacked(next, ownLion, -side);
+    return !isInCheck(next, side);
+  });
+  if (!includePawnDropMate) return moves;
+  return moves.filter(move => {
+    if (move.drop !== 'pawn') return true;
+    const next = applyMove({ ...state, turn: side }, move);
+    if (!isInCheck(next, -side)) return true;
+    return legalMoves(next, -side, false).length > 0;
   });
 }
 
-export function getWinner(state) {
+export function positionKey(state) {
+  const pieces = state.board.map(currentPiece => currentPiece ?
+    `${currentPiece.side === HUMAN ? 'b' : 'w'}${currentPiece.type}${currentPiece.promoted ? '+' : ''}` : '-'
+  ).join(',');
+  const hands = [HUMAN, CPU].map(side => HAND_TYPES.map(type => state.hands[side][type] || 0).join(',')).join('/');
+  return `${pieces}|${hands}|${state.turn}`;
+}
+
+function repetitionResult(state) {
+  const history = state.history || [];
+  const key = positionKey(state);
+  const repetitions = [];
+  history.forEach((entry, index) => {
+    if (entry.key === key) repetitions.push(index);
+  });
+  if (repetitions.length < 4) return null;
+  const interval = history.slice(repetitions[repetitions.length - 4] + 1);
   for (const side of [HUMAN, CPU]) {
-    const lion = findLion(state, side);
-    if (lion < 0) return -side;
-    const [row] = coordinates(lion);
-    const farRow = side === HUMAN ? 0 : ROWS - 1;
-    if (row !== farRow) continue;
-    if (state.turn === side) return side;
-    const canCaptureLion = legalMoves(state, state.turn).some(move => move.to === lion);
-    if (!canCaptureLion) return side;
+    const checks = interval.filter(entry => entry.side === side);
+    if (checks.length && checks.every(entry => entry.gaveCheck)) return { winner: -side, draw: false };
   }
-  return null;
+  return { winner: null, draw: true };
+}
+
+export function isDrawByRepetition(state) {
+  return repetitionResult(state)?.draw === true;
+}
+
+export function getWinner(state) {
+  if (kingSquare(state, HUMAN) < 0) return CPU;
+  if (kingSquare(state, CPU) < 0) return HUMAN;
+  const repetition = repetitionResult(state);
+  if (repetition) return repetition.winner;
+  if (legalMoves(state).length > 0) return null;
+  return state.turn === HUMAN ? CPU : HUMAN;
 }
 
 function evaluate(state) {
-  const winner = getWinner(state);
-  if (winner !== null) return winner === state.turn ? 10000 : -10000;
   let score = 0;
   for (let square = 0; square < state.board.length; square++) {
-    const piece = state.board[square];
-    if (!piece) continue;
-    const [row, col] = coordinates(square);
-    let value = VALUES[piece.type] || 0;
-    if (piece.type === 'lion') value += (3 - Math.abs(1 - col)) * 0.1;
-    if (piece.type === 'chick') value += (piece.side === HUMAN ? 3 - row : row) * 0.45;
-    score += piece.side * value;
+    const currentPiece = state.board[square];
+    if (!currentPiece) continue;
+    const row = rowOf(square);
+    const advance = currentPiece.side === HUMAN ? 8 - row : row;
+    const value = MATERIAL[currentPiece.type] + (currentPiece.promoted ? PROMOTED_VALUE[currentPiece.type] : 0);
+    const positional = currentPiece.type === 'king' ? -Math.abs(4 - colOf(square)) * 2 : advance * (currentPiece.type === 'pawn' ? 3 : 1);
+    score += currentPiece.side * (value + positional);
   }
   for (const side of [HUMAN, CPU]) {
-    for (const [type, count] of Object.entries(state.hands[side])) {
-      score += side * VALUES[type] * count * 0.85;
-    }
+    for (const type of HAND_TYPES) score += side * MATERIAL[type] * 0.9 * state.hands[side][type];
   }
   return score * state.turn;
 }
 
-function orderMoves(state, moves) {
-  return moves.sort((a, b) => moveValue(state, b) - moveValue(state, a));
+function moveOrder(state, move) {
+  const captured = move.from === null ? null : state.board[move.to];
+  return (captured ? MATERIAL[captured.type] + (captured.promoted ? PROMOTED_VALUE[captured.type] : 0) : 0) +
+    (move.promote ? PROMOTED_VALUE[state.board[move.from]?.type] || 0 : 0);
 }
 
-function moveValue(state, move) {
-  const captured = state.board[move.to];
-  const promoted = move.from !== null &&
-    state.board[move.from]?.type === 'chick' &&
-    (state.turn === HUMAN ? move.to < SIZE : move.to >= SIZE * (ROWS - 1));
-  return (captured ? (VALUES[captured.type] || 0) * 2 : 0) +
-    (captured?.type === 'lion' ? 10000 : 0) + (promoted ? 3 : 0) + (move.drop ? 0.1 : 0);
+function orderedMoves(state, moves) {
+  return moves.sort((a, b) => moveOrder(state, b) - moveOrder(state, a));
 }
 
 function search(state, depth, alpha, beta) {
-  const winner = getWinner(state);
-  if (winner !== null) return winner === state.turn ? 10000 + depth : -10000 - depth;
+  const repetition = repetitionResult(state);
+  if (repetition) return repetition.winner === null ? 0 : (repetition.winner === state.turn ? 100000 : -100000);
+  const moves = legalMoves(state);
+  if (moves.length === 0) return -100000 - depth;
   if (depth === 0) return evaluate(state);
-  const moves = orderMoves(state, legalMoves(state));
-  if (!moves.length) return -state.turn * 9000;
   let best = -Infinity;
-  for (const move of moves) {
+  for (const move of orderedMoves(state, moves)) {
     const score = -search(applyMove(state, move), depth - 1, -beta, -alpha);
     best = Math.max(best, score);
     alpha = Math.max(alpha, score);
@@ -189,8 +250,8 @@ function search(state, depth, alpha, beta) {
   return best;
 }
 
-export function chooseCpuMove(state, depth = 3) {
-  const moves = orderMoves(state, legalMoves(state, CPU));
+export function chooseCpuMove(state, depth = 2) {
+  const moves = orderedMoves(state, legalMoves(state, CPU));
   if (!moves.length) return null;
   let bestScore = -Infinity;
   let bestMoves = [];
