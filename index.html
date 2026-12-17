@@ -3,16 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0d18">
-  <title>NEON BLOCKS — テトリス</title>
+  <meta name="theme-color" content="#10172b">
+  <title>リバーシ — CPU対戦</title>
   <style>
     :root {
       color-scheme: dark;
-      --bg: #0b0d18;
-      --panel: #151a2e;
-      --line: rgba(167, 190, 255, .13);
-      --ink: #edf4ff;
-      --subtle: #8290ad;
+      --bg: #10172b;
+      --panel: #18223b;
+      --line: rgba(192, 208, 255, .13);
+      --ink: #f0f3ff;
+      --muted: #9aa8c9;
+      --mint: #91f0cf;
+      --board: #287c68;
+      --board-dark: #226b5a;
     }
     * { box-sizing: border-box; }
     body {
@@ -21,607 +24,435 @@
       margin: 0;
       color: var(--ink);
       background:
-        radial-gradient(ellipse at 50% 5%, rgba(84, 91, 174, .18), transparent 35rem),
-        linear-gradient(150deg, #0b0d18, #101425 55%, #0b0d18);
+        radial-gradient(ellipse at 50% 0, rgba(76, 130, 170, .22), transparent 34rem),
+        linear-gradient(155deg, #10172b, #121c31 58%, #0c1323);
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     }
     button { font: inherit; }
     .app {
-      width: min(100%, 660px);
+      width: min(100%, 620px);
       min-height: 100vh;
       min-height: 100dvh;
       margin: 0 auto;
-      padding: max(16px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
+      padding: max(18px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
     }
-    .header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      max-width: 540px;
-      margin: 0 auto 18px;
-    }
-    .brand { display: flex; align-items: center; gap: 11px; }
-    .mark { display: grid; grid-template-columns: repeat(2, 9px); gap: 3px; transform: rotate(-8deg); }
-    .mark i { width: 9px; height: 9px; border-radius: 2px; background: #63e6be; box-shadow: 0 0 12px #63e6be77; }
-    .mark i:nth-child(2) { background: #7c8cff; box-shadow: 0 0 12px #7c8cff77; }
-    .mark i:nth-child(3) { background: #b782ff; box-shadow: 0 0 12px #b782ff77; }
-    .mark i:nth-child(4) { background: #ff7eb6; box-shadow: 0 0 12px #ff7eb677; }
-    h1 { margin: 0; font-size: 18px; font-weight: 900; letter-spacing: .16em; }
-    .eyebrow { color: var(--subtle); font-size: 9px; font-weight: 700; letter-spacing: .22em; }
+    .topbar { display:flex; align-items:center; justify-content:space-between; margin:0 auto 18px; max-width:540px; }
+    .brand { display:flex; align-items:center; gap:11px; }
+    .mark { width:27px; height:27px; display:grid; grid-template-columns:repeat(2, 1fr); gap:3px; transform:rotate(-8deg); }
+    .mark i { border-radius:4px; background:#91f0cf; box-shadow:0 0 12px #91f0cf55; }
+    .mark i:nth-child(2) { background:#8b9cff; }
+    .mark i:nth-child(3) { background:#8b9cff; }
+    .mark i:nth-child(4) { background:#91f0cf; }
+    .eyebrow { color:var(--muted); font-size:9px; font-weight:800; letter-spacing:.2em; }
+    h1 { margin:2px 0 0; font-size:19px; font-weight:900; letter-spacing:.12em; }
     .button {
-      border: 1px solid var(--line);
-      color: var(--ink);
-      background: rgba(22, 28, 51, .9);
-      font-weight: 750;
-      cursor: pointer;
-      touch-action: manipulation;
-      transition: transform .12s ease, border-color .12s ease;
+      border:1px solid var(--line); border-radius:10px; padding:9px 13px;
+      color:var(--ink); background:rgba(24,34,59,.92); font-size:11px; font-weight:800;
+      cursor:pointer; touch-action:manipulation; transition:transform .12s, border-color .12s;
     }
-    .button:active { transform: scale(.96); }
-    .header-button { padding: 9px 12px; border-radius: 10px; font-size: 11px; }
-    .layout {
-      display: grid;
-      grid-template-columns: minmax(0, 300px) 174px;
-      gap: 14px;
-      justify-content: center;
-      align-items: start;
+    .button:active { transform:scale(.97); }
+    .button.primary { border-color:#a2e8d0; color:#10221f; background:linear-gradient(135deg,#a4f2d5,#81d8cb); }
+    .layout { display:grid; grid-template-columns:minmax(0, 460px) 150px; gap:14px; justify-content:center; align-items:start; }
+    .game-panel, .side-card {
+      border:1px solid var(--line); border-radius:16px;
+      background:linear-gradient(145deg,rgba(26,37,64,.96),rgba(17,26,47,.97));
+      box-shadow:0 16px 42px #050a1680;
     }
-    .board-shell {
-      position: relative;
-      width: min(100%, 300px);
-      overflow: hidden;
-      border: 1px solid rgba(153, 177, 255, .26);
-      border-radius: 13px;
-      background: #0a0d19;
-      box-shadow: 0 18px 60px #0008, 0 0 35px #6978ff15;
+    .game-panel { padding:13px; }
+    .turnbar { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:42px; margin-bottom:10px; }
+    .turn-copy { min-width:0; }
+    .turn-label { color:var(--muted); font-size:9px; font-weight:800; letter-spacing:.16em; }
+    .message { overflow:hidden; margin-top:3px; color:var(--ink); font-size:12px; font-weight:750; text-overflow:ellipsis; white-space:nowrap; }
+    .turn-indicator { display:flex; align-items:center; gap:7px; flex:none; padding:7px 10px; border:1px solid var(--line); border-radius:999px; background:#ffffff08; font-size:10px; font-weight:800; }
+    .mini-disc, .disc { display:inline-block; border-radius:50%; }
+    .mini-disc { width:15px; height:15px; box-shadow:inset 0 1px 2px #fff4,0 2px 4px #0007; }
+    .black { background:radial-gradient(circle at 32% 28%,#566078,#111522 64%); }
+    .white { background:radial-gradient(circle at 32% 28%,#fff,#d5def0 70%); }
+    .board-frame { padding:6px; border:1px solid #ffffff15; border-radius:12px; background:#1b5649; box-shadow:inset 0 0 0 1px #0002,0 8px 24px #0003; }
+    .board { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:2px; overflow:hidden; border-radius:7px; background:#1b594b; }
+    .cell {
+      position:relative; display:grid; place-items:center; aspect-ratio:1;
+      min-width:0; padding:0; border:0; border-radius:2px; background:var(--board);
+      cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent;
     }
-    #board { display: block; width: 100%; height: auto; aspect-ratio: 1 / 2; }
-    .side { display: grid; gap: 10px; }
-    .card {
-      border: 1px solid var(--line);
-      border-radius: 13px;
-      padding: 12px;
-      background: linear-gradient(145deg, rgba(23, 29, 53, .96), rgba(15, 19, 37, .96));
+    .cell:nth-child(odd) { background:var(--board-dark); }
+    .cell:focus-visible { z-index:2; outline:2px solid #ffe38d; outline-offset:-2px; }
+    .disc { width:78%; height:78%; box-shadow:inset 0 2px 3px #ffffff38,inset 0 -3px 4px #0003,0 3px 5px #0005; animation:appear .18s ease-out; }
+    @keyframes appear { from { transform:scale(.65); } to { transform:scale(1); } }
+    .cell.legal::after { content:""; width:17%; height:17%; border-radius:50%; background:#dbfff0a8; box-shadow:0 0 8px #d5fff0; }
+    .cell:has(.disc)::after { display:none; }
+    .score-row { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; margin-top:11px; }
+    .player-score { display:flex; align-items:center; gap:8px; padding:9px 10px; border:1px solid var(--line); border-radius:11px; background:#ffffff05; }
+    .player-score.active { border-color:#91f0cf70; background:#91f0cf0d; box-shadow:0 0 16px #91f0cf0b; }
+    .player-score.cpu.active { border-color:#a2b3ff70; background:#9eaeff0b; }
+    .score-disc { width:22px; height:22px; flex:none; }
+    .player-name { color:var(--muted); font-size:9px; font-weight:700; }
+    .score { margin-top:1px; font-size:19px; font-weight:900; line-height:1; font-variant-numeric:tabular-nums; }
+    .score-divider { color:#7180a3; font-size:10px; font-weight:900; }
+    .side { display:grid; gap:10px; }
+    .side-card { padding:13px; }
+    .card-label { color:var(--muted); font-size:9px; font-weight:850; letter-spacing:.17em; }
+    .side-card .player-score { margin-top:9px; padding:9px 0 0; border:0; border-radius:0; background:none; box-shadow:none; }
+    .side-card .player-score.active { border-top:1px solid #91f0cf55; }
+    .side-card .player-score.cpu.active { border-top-color:#a2b3ff55; }
+    .side-card .score { font-size:18px; }
+    .side-card .player-name { font-size:10px; }
+    .side-card .disc { width:20px; height:20px; flex:none; }
+    .hint { margin-top:11px; color:var(--muted); font-size:10px; line-height:1.75; }
+    .new-game { width:100%; min-height:42px; margin-top:9px; }
+    .result {
+      display:none; margin-top:11px; padding:10px 12px; border:1px solid #91f0cf55;
+      border-radius:11px; color:#cbf8e9; background:#91f0cf0b; text-align:center;
+      font-size:12px; font-weight:750;
     }
-    .label { color: var(--subtle); font-size: 9px; font-weight: 800; letter-spacing: .17em; }
-    .value { margin-top: 3px; font-size: 24px; font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; }
-    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .stats .card { padding: 10px; }
-    .stats .value { font-size: 19px; }
-    #next, #held { display: block; width: 100%; height: 84px; margin-top: 5px; }
-    .empty { padding: 20px 0 4px; color: #6f7a94; text-align: center; font-size: 11px; }
-    .game-button { width: 100%; min-height: 42px; border-radius: 10px; font-size: 12px; }
-    .primary {
-      color: #101425;
-      border-color: #a9a9ff;
-      background: linear-gradient(135deg, #9aa6ff, #68e5d0);
-      box-shadow: 0 6px 20px #7d8cff28;
+    .result.show { display:block; }
+    footer { margin:13px auto 0; color:#7785a4; text-align:center; font-size:9px; letter-spacing:.04em; }
+    @media (max-width:560px) {
+      .app { padding-right:11px; padding-left:11px; }
+      .topbar { margin-bottom:12px; }
+      .layout { grid-template-columns:minmax(0,1fr); gap:9px; max-width:460px; margin:auto; }
+      .game-panel { padding:9px; }
+      .side { grid-template-columns:1fr 1fr; gap:8px; }
+      .side-card { padding:10px; }
+      .side-card:last-child { grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+      .side-card:last-child .card-label { display:none; }
+      .side-card .player-score { margin-top:0; padding-top:0; }
+      .side-card .player-score.active { border-top:0; }
+      .side-card .hint { display:none; }
+      .new-game { width:auto; min-width:116px; margin:0; }
+      .score { font-size:17px; }
+      .turnbar { min-height:38px; margin-bottom:7px; }
+      .board-frame { padding:4px; }
     }
-    .help { color: var(--subtle); font-size: 10px; line-height: 1.9; }
-    kbd {
-      display: inline-block;
-      min-width: 20px;
-      margin: 0 1px;
-      padding: 0 4px;
-      border: 1px solid #ffffff20;
-      border-radius: 4px;
-      color: #dce4ff;
-      background: #ffffff08;
-      text-align: center;
-      font: inherit;
-      font-size: 9px;
+    @media (max-width:360px) {
+      .app { padding-right:7px; padding-left:7px; }
+      .game-panel { padding:7px; }
+      .board { gap:1px; }
+      .topbar h1 { font-size:16px; }
+      .mark { width:23px; height:23px; }
+      .button { padding:8px 9px; }
+      .turn-indicator { padding:6px 8px; }
+      .player-score { gap:6px; padding:8px 6px; }
+      .score-disc { width:19px; height:19px; }
+      .side-card { padding:8px; }
     }
-    .overlay {
-      position: absolute;
-      inset: 0;
-      display: grid;
-      place-items: center;
-      padding: 22px;
-      background: rgba(7, 10, 22, .76);
-      backdrop-filter: blur(7px);
-      text-align: center;
-    }
-    .overlay[hidden] { display: none; }
-    .overlay-content { max-width: 230px; }
-    .overlay-tag { color: #77e8d0; font-size: 9px; font-weight: 900; letter-spacing: .25em; }
-    .overlay h2 { margin: 9px 0 7px; font-size: 28px; line-height: 1.1; }
-    .overlay p { margin: 0 0 16px; color: #aab5d0; font-size: 11px; line-height: 1.7; }
-    .mobile-controls { display: none; }
-    .control {
-      min-height: 48px;
-      border-radius: 12px;
-      font-size: 18px;
-      user-select: none;
-      -webkit-user-select: none;
-      touch-action: none;
-    }
-    .move-controls, .action-controls { display: grid; gap: 7px; }
-    .move-controls { grid-template-columns: repeat(3, 1fr); }
-    .action-controls { grid-template-columns: repeat(3, 1fr); }
-    .small-label { font-size: 11px; }
-    footer { max-width: 488px; margin: 13px auto 0; color: #69748e; text-align: center; font-size: 9px; letter-spacing: .05em; }
-    @media (max-width: 520px) {
-      .app { padding-right: 12px; padding-left: 12px; }
-      .header { margin-bottom: 12px; }
-      .layout { grid-template-columns: minmax(0, 300px) minmax(100px, 126px); gap: 9px; }
-      .side { gap: 7px; }
-      .card { padding: 9px; border-radius: 11px; }
-      .value { font-size: 20px; }
-      .stats .value { font-size: 16px; }
-      #next, #held { height: 66px; }
-      .help { display: none; }
-      .mobile-controls { display: grid; gap: 7px; width: min(100%, 435px); margin: 12px auto 0; }
-      footer { margin-top: 9px; }
-    }
-    @media (max-width: 360px) {
-      .app { padding-right: 8px; padding-left: 8px; }
-      .layout { grid-template-columns: minmax(0, 1fr) 98px; gap: 7px; }
-      .mark { display: none; }
-      h1 { font-size: 15px; }
-      .header-button { padding: 8px; }
-      .stats { grid-template-columns: 1fr; gap: 6px; }
-      .stats .card { padding: 7px; }
-      .stats .label { font-size: 8px; }
-      .stats .value { font-size: 15px; }
+    @media (prefers-reduced-motion:reduce) {
+      *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; }
     }
   </style>
 </head>
 <body>
   <main class="app">
-    <header class="header">
+    <header class="topbar">
       <div class="brand">
         <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <div><div class="eyebrow">A LITTLE ARCADE GAME</div><h1>NEON BLOCKS</h1></div>
+        <div><div class="eyebrow">A LITTLE STRATEGY GAME</div><h1>リバーシ</h1></div>
       </div>
-      <button class="button header-button" id="pauseButton" type="button">一時停止</button>
+      <button class="button" id="newGameTop" type="button">新しい対局</button>
     </header>
-
-    <section class="layout" aria-label="テトリスゲーム">
-      <div class="board-shell">
-        <canvas id="board" width="300" height="600" aria-label="ゲームボード"></canvas>
-        <div class="overlay" id="overlay">
-          <div class="overlay-content">
-            <div class="overlay-tag" id="overlayTag">READY PLAYER ONE</div>
-            <h2 id="overlayTitle">準備OK？</h2>
-            <p id="overlayText">落ちてくるブロックを並べて、横一列をそろえよう。ラインを消すほどスピードアップ！</p>
-            <button class="button game-button primary" id="startButton" type="button">ゲームスタート</button>
+    <section class="layout" aria-label="CPU対戦リバーシ">
+      <div class="game-panel">
+        <div class="turnbar">
+          <div class="turn-copy">
+            <div class="turn-label">YOUR TURN</div>
+            <div class="message" id="message" aria-live="polite">黒番です。置く場所を選んでください。</div>
+          </div>
+          <div class="turn-indicator"><span class="mini-disc black" id="turnDisc"></span><span id="turnName">あなた</span></div>
+        </div>
+        <div class="board-frame">
+          <div class="board" id="board" role="grid" aria-label="リバーシの盤面"></div>
+        </div>
+        <div class="score-row" aria-label="現在の石数">
+          <div class="player-score human active" id="humanScoreCard">
+            <span class="disc score-disc black" aria-hidden="true"></span>
+            <div><div class="player-name">あなた・黒</div><div class="score" id="blackScore">2</div></div>
+          </div>
+          <div class="score-divider">VS</div>
+          <div class="player-score cpu" id="cpuScoreCard">
+            <span class="disc score-disc white" aria-hidden="true"></span>
+            <div><div class="player-name">CPU・白</div><div class="score" id="whiteScore">2</div></div>
           </div>
         </div>
+        <div class="result" id="result" aria-live="polite"></div>
       </div>
-
-      <aside class="side" aria-label="ゲーム情報">
-        <div class="card"><div class="label">SCORE</div><div class="value" id="score">0</div></div>
-        <div class="stats">
-          <div class="card"><div class="label">LINES</div><div class="value" id="lines">0</div></div>
-          <div class="card"><div class="label">LEVEL</div><div class="value" id="level">1</div></div>
+      <aside class="side" aria-label="対局情報">
+        <div class="side-card">
+          <div class="card-label">SCORE</div>
+          <div class="player-score human active" id="humanSideCard"><span class="disc black"></span><div><div class="player-name">あなた・黒</div><div class="score" id="blackSideScore">2</div></div></div>
+          <div class="player-score cpu" id="cpuSideCard"><span class="disc white"></span><div><div class="player-name">CPU・白</div><div class="score" id="whiteSideScore">2</div></div></div>
+          <div class="hint">四隅を取ると有利。相手の石を挟めるマスが光ります。</div>
         </div>
-        <div class="card"><div class="label">NEXT</div><canvas id="next" width="144" height="84" aria-label="次のブロック"></canvas></div>
-        <div class="card">
-          <div class="label">HOLD <span class="key-label">(C)</span></div>
-          <div id="heldEmpty" class="empty">まだありません</div>
-          <canvas id="held" width="144" height="84" aria-label="ホールド中のブロック" hidden></canvas>
+        <div class="side-card">
+          <div class="card-label">HOW TO PLAY</div>
+          <div class="hint">光るマスをタップして石を置こう。縦・横・斜めに相手の石を挟むと、自分の色に変わります。置ける場所がないときは自動でパスします。</div>
         </div>
-        <div class="card help">
-          <div><kbd>←</kbd><kbd>→</kbd> 移動</div>
-          <div><kbd>↓</kbd> ソフトドロップ</div>
-          <div><kbd>↑</kbd> / <kbd>X</kbd> 回転</div>
-          <div><kbd>Z</kbd> 逆回転 · <kbd>Space</kbd> 一気に落とす</div>
-          <div><kbd>C</kbd> ホールド · <kbd>P</kbd> 停止</div>
+        <div class="side-card">
+          <div class="card-label">NEW GAME</div>
+          <button class="button primary new-game" id="newGame" type="button">もう一度遊ぶ</button>
         </div>
       </aside>
     </section>
-
-    <div class="mobile-controls" aria-label="タッチ操作">
-      <div class="move-controls">
-        <button class="button control" data-action="left" aria-label="左へ">←</button>
-        <button class="button control" data-action="rotate" aria-label="回転">↻</button>
-        <button class="button control" data-action="right" aria-label="右へ">→</button>
-      </div>
-      <div class="action-controls">
-        <button class="button control small-label" data-action="hold">HOLD</button>
-        <button class="button control" data-action="down" aria-label="下へ">↓</button>
-        <button class="button control small-label" data-action="drop">DROP</button>
-      </div>
-    </div>
-    <footer>矢印キーで移動 · Spaceでハードドロップ · Pで一時停止</footer>
+    <footer>あなたは黒。CPUは白。角を狙って勝利をつかもう。</footer>
   </main>
-
   <script>
     (() => {
       'use strict';
+      const SIZE = 8;
+      const EMPTY = 0;
+      const BLACK = 1;
+      const WHITE = -1;
+      const DIRECTIONS = [
+        [-1, -1], [-1, 0], [-1, 1], [0, -1],
+        [0, 1], [1, -1], [1, 0], [1, 1]
+      ];
+      const WEIGHTS = [
+        [120, -25, 20,  8,  8, 20, -25, 120],
+        [-25, -45, -5, -5, -5, -5, -45, -25],
+        [ 20,  -5, 15,  3,  3, 15,  -5,  20],
+        [  8,  -5,  3,  3,  3,  3,  -5,   8],
+        [  8,  -5,  3,  3,  3,  3,  -5,   8],
+        [ 20,  -5, 15,  3,  3, 15,  -5,  20],
+        [-25, -45, -5, -5, -5, -5, -45, -25],
+        [120, -25, 20,  8,  8, 20, -25, 120]
+      ];
 
-      const COLS = 10;
-      const ROWS = 20;
-      const SIZE = 30;
-      const COLORS = {
-        I: '#52e5e7', O: '#f5d547', T: '#b782ff', S: '#63e6a8',
-        Z: '#ff6f91', J: '#628cff', L: '#ffad62'
-      };
-      const SHAPES = {
-        I: [[1, 1, 1, 1]],
-        O: [[1, 1], [1, 1]],
-        T: [[0, 1, 0], [1, 1, 1]],
-        S: [[0, 1, 1], [1, 1, 0]],
-        Z: [[1, 1, 0], [0, 1, 1]],
-        J: [[1, 0, 0], [1, 1, 1]],
-        L: [[0, 0, 1], [1, 1, 1]]
-      };
-      const boardCanvas = document.querySelector('#board');
-      const ctx = boardCanvas.getContext('2d');
-      const nextCanvas = document.querySelector('#next');
-      const nextCtx = nextCanvas.getContext('2d');
-      const heldCanvas = document.querySelector('#held');
-      const heldCtx = heldCanvas.getContext('2d');
-      const overlay = document.querySelector('#overlay');
-      const overlayTag = document.querySelector('#overlayTag');
-      const overlayTitle = document.querySelector('#overlayTitle');
-      const overlayText = document.querySelector('#overlayText');
-      const startButton = document.querySelector('#startButton');
-      const pauseButton = document.querySelector('#pauseButton');
-      const scoreDisplay = document.querySelector('#score');
-      const linesDisplay = document.querySelector('#lines');
-      const levelDisplay = document.querySelector('#level');
-      const heldEmpty = document.querySelector('#heldEmpty');
+      const boardElement = document.querySelector('#board');
+      const messageElement = document.querySelector('#message');
+      const turnDisc = document.querySelector('#turnDisc');
+      const turnName = document.querySelector('#turnName');
+      const resultElement = document.querySelector('#result');
+      const blackScore = document.querySelector('#blackScore');
+      const whiteScore = document.querySelector('#whiteScore');
+      const blackSideScore = document.querySelector('#blackSideScore');
+      const whiteSideScore = document.querySelector('#whiteSideScore');
+      const humanScoreCard = document.querySelector('#humanScoreCard');
+      const cpuScoreCard = document.querySelector('#cpuScoreCard');
+      const humanSideCard = document.querySelector('#humanSideCard');
+      const cpuSideCard = document.querySelector('#cpuSideCard');
+      let board;
+      let turn;
+      let gameOver;
+      let cpuTimer = null;
+      let gameId = 0;
 
-      let grid;
-      let bag;
-      let queue;
-      let piece;
-      let held = null;
-      let canHold = true;
-      let score = 0;
-      let lines = 0;
-      let level = 1;
-      let state = 'ready';
-      let dropElapsed = 0;
-      let lastFrame = 0;
+      function inside(row, col) {
+        return row >= 0 && row < SIZE && col >= 0 && col < SIZE;
+      }
 
-      function makeBag() {
-        const pieces = Object.keys(SHAPES);
-        for (let i = pieces.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [pieces[i], pieces[j]] = [pieces[j], pieces[i]];
+      function getFlips(position, player, row, col) {
+        if (!inside(row, col) || position[row][col] !== EMPTY) return [];
+        const flips = [];
+        for (const [dr, dc] of DIRECTIONS) {
+          let r = row + dr;
+          let c = col + dc;
+          const line = [];
+          while (inside(r, c) && position[r][c] === -player) {
+            line.push([r, c]);
+            r += dr;
+            c += dc;
+          }
+          if (line.length && inside(r, c) && position[r][c] === player) flips.push(...line);
         }
-        return pieces;
+        return flips;
       }
 
-      function takeType() {
-        if (bag.length === 0) bag = makeBag();
-        return bag.pop();
-      }
-
-      function refillQueue() {
-        while (queue.length < 4) queue.push(takeType());
-      }
-
-      function spawn() {
-        refillQueue();
-        const type = queue.shift();
-        refillQueue();
-        const matrix = SHAPES[type].map(row => row.slice());
-        piece = {
-          type,
-          matrix,
-          x: Math.floor((COLS - matrix[0].length) / 2),
-          y: 0
-        };
-        canHold = true;
-        if (collides(piece, 0, 0, matrix)) finishGame();
-        drawPreviews();
-      }
-
-      function collides(target, dx, dy, matrix) {
-        for (let y = 0; y < matrix.length; y++) {
-          for (let x = 0; x < matrix[y].length; x++) {
-            if (!matrix[y][x]) continue;
-            const gx = target.x + x + dx;
-            const gy = target.y + y + dy;
-            if (gx < 0 || gx >= COLS || gy >= ROWS) return true;
-            if (gy >= 0 && grid[gy][gx]) return true;
+      function legalMoves(position, player) {
+        const moves = [];
+        for (let row = 0; row < SIZE; row++) {
+          for (let col = 0; col < SIZE; col++) {
+            const flips = getFlips(position, player, row, col);
+            if (flips.length) moves.push({ row, col, flips });
           }
         }
-        return false;
+        return moves;
       }
 
-      function move(dx, dy) {
-        if (state !== 'running' || !piece || collides(piece, dx, dy, piece.matrix)) return false;
-        piece.x += dx;
-        piece.y += dy;
-        return true;
+      function applyMove(position, player, move) {
+        const next = position.map(row => row.slice());
+        next[move.row][move.col] = player;
+        for (const [row, col] of move.flips) next[row][col] = player;
+        return next;
       }
 
-      function rotateMatrix(matrix, direction) {
-        const height = matrix.length;
-        const width = matrix[0].length;
-        const rotated = Array.from({ length: width }, () => Array(height).fill(0));
-        for (let y = 0; y < height; y++) {
-          for (let x = 0; x < width; x++) {
-            rotated[direction > 0 ? x : width - 1 - x][direction > 0 ? height - 1 - y : y] = matrix[y][x];
+      function counts() {
+        let black = 0;
+        let white = 0;
+        for (const row of board) {
+          for (const cell of row) {
+            if (cell === BLACK) black++;
+            if (cell === WHITE) white++;
           }
         }
-        return rotated;
+        return { black, white };
       }
 
-      function rotate(direction = 1) {
-        if (state !== 'running' || !piece) return;
-        const rotated = rotateMatrix(piece.matrix, direction);
-        for (const offset of [0, -1, 1, -2, 2]) {
-          if (!collides(piece, offset, 0, rotated)) {
-            piece.matrix = rotated;
-            piece.x += offset;
-            return;
-          }
-        }
+      function updateScores() {
+        const score = counts();
+        blackScore.textContent = String(score.black);
+        whiteScore.textContent = String(score.white);
+        blackSideScore.textContent = String(score.black);
+        whiteSideScore.textContent = String(score.white);
       }
 
-      function hardDrop() {
-        if (state !== 'running' || !piece) return;
-        let distance = 0;
-        while (move(0, 1)) distance++;
-        score += distance * 2;
-        syncStats();
-        lockPiece();
+      function setTurnHighlight() {
+        const humanTurn = turn === BLACK && !gameOver;
+        const cpuTurn = turn === WHITE && !gameOver;
+        humanScoreCard.classList.toggle('active', humanTurn);
+        humanSideCard.classList.toggle('active', humanTurn);
+        cpuScoreCard.classList.toggle('active', cpuTurn);
+        cpuSideCard.classList.toggle('active', cpuTurn);
+        turnDisc.className = `mini-disc ${turn === BLACK ? 'black' : 'white'}`;
+        turnName.textContent = turn === BLACK ? 'あなた' : 'CPU';
+        document.querySelector('.turn-label').textContent = turn === BLACK ? 'YOUR TURN' : 'CPU TURN';
       }
 
-      function holdPiece() {
-        if (state !== 'running' || !piece || !canHold) return;
-        const currentType = piece.type;
-        if (held === null) {
-          held = currentType;
-          spawn();
-        } else {
-          const swapType = held;
-          held = currentType;
-          const matrix = SHAPES[swapType].map(row => row.slice());
-          piece = {
-            type: swapType,
-            matrix,
-            x: Math.floor((COLS - matrix[0].length) / 2),
-            y: 0
-          };
-          if (collides(piece, 0, 0, matrix)) finishGame();
-        }
-        canHold = false;
-        drawPreviews();
-      }
-
-      function lockPiece() {
-        if (!piece) return;
-        for (let y = 0; y < piece.matrix.length; y++) {
-          for (let x = 0; x < piece.matrix[y].length; x++) {
-            if (!piece.matrix[y][x]) continue;
-            const gy = piece.y + y;
-            const gx = piece.x + x;
-            if (gy < 0) {
-              finishGame();
-              return;
+      function render() {
+        const moves = !gameOver && turn === BLACK ? legalMoves(board, BLACK) : [];
+        boardElement.replaceChildren();
+        for (let row = 0; row < SIZE; row++) {
+          for (let col = 0; col < SIZE; col++) {
+            const cell = document.createElement('button');
+            cell.type = 'button';
+            cell.className = 'cell';
+            cell.setAttribute('role', 'gridcell');
+            cell.setAttribute('aria-label', `${row + 1}行${col + 1}列${board[row][col] === BLACK ? ' 黒' : board[row][col] === WHITE ? ' 白' : ' 空き'}${moves.some(move => move.row === row && move.col === col) ? ' 置けます' : ''}`);
+            if (board[row][col] !== EMPTY) {
+              const disc = document.createElement('span');
+              disc.className = `disc ${board[row][col] === BLACK ? 'black' : 'white'}`;
+              disc.setAttribute('aria-hidden', 'true');
+              cell.appendChild(disc);
+            } else if (moves.some(move => move.row === row && move.col === col)) {
+              cell.classList.add('legal');
             }
-            grid[gy][gx] = piece.type;
+            cell.disabled = gameOver || turn !== BLACK || !moves.some(move => move.row === row && move.col === col);
+            cell.addEventListener('click', () => playHuman(row, col));
+            boardElement.appendChild(cell);
           }
         }
-        clearLines();
-        spawn();
+        updateScores();
+        setTurnHighlight();
       }
 
-      function clearLines() {
-        let count = 0;
-        grid = grid.filter(row => {
-          if (row.every(Boolean)) {
-            count++;
-            return false;
+      function endGame() {
+        gameOver = true;
+        const score = counts();
+        if (score.black > score.white) resultElement.textContent = `あなたの勝ち！ ${score.black} 対 ${score.white}`;
+        else if (score.white > score.black) resultElement.textContent = `CPUの勝ち ${score.black} 対 ${score.white}`;
+        else resultElement.textContent = `引き分け！ ${score.black} 対 ${score.white}`;
+        resultElement.classList.add('show');
+        messageElement.textContent = '対局終了';
+        render();
+      }
+
+      function advanceTurn() {
+        const movedBy = turn;
+        const next = -movedBy;
+        if (legalMoves(board, next).length) {
+          turn = next;
+          if (turn === BLACK) {
+            messageElement.textContent = 'あなたの番です。置く場所を選んでください。';
+            render();
+          } else {
+            messageElement.textContent = 'CPUが考えています…';
+            render();
+            const currentGame = gameId;
+            cpuTimer = window.setTimeout(() => {
+              if (currentGame === gameId && !gameOver && turn === WHITE) playCpu();
+            }, 420);
           }
-          return true;
-        });
-        while (grid.length < ROWS) grid.unshift(Array(COLS).fill(null));
-        if (count) {
-          const points = [0, 100, 300, 500, 800][count] * level;
-          score += points;
-          lines += count;
-          level = Math.floor(lines / 10) + 1;
-          syncStats();
-        }
-      }
-
-      function syncStats() {
-        scoreDisplay.textContent = score.toLocaleString('ja-JP');
-        linesDisplay.textContent = String(lines);
-        levelDisplay.textContent = String(level);
-      }
-
-      function dropInterval() {
-        return Math.max(75, 850 * Math.pow(0.82, level - 1));
-      }
-
-      function finishGame() {
-        state = 'over';
-        overlayTag.textContent = 'GAME OVER';
-        overlayTitle.textContent = 'おつかれさま！';
-        overlayText.textContent = `スコア ${score.toLocaleString('ja-JP')} · ${lines}ラインをクリア`;
-        startButton.textContent = 'もう一度プレイ';
-        overlay.hidden = false;
-        pauseButton.textContent = '一時停止';
-      }
-
-      function beginGame() {
-        grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
-        bag = [];
-        queue = [];
-        piece = null;
-        held = null;
-        canHold = true;
-        score = 0;
-        lines = 0;
-        level = 1;
-        dropElapsed = 0;
-        state = 'running';
-        syncStats();
-        spawn();
-        overlay.hidden = true;
-        pauseButton.textContent = '一時停止';
-        drawPreviews();
-      }
-
-      function togglePause() {
-        if (state === 'running') {
-          state = 'paused';
-          overlayTag.textContent = 'TAKE A BREATH';
-          overlayTitle.textContent = '一時停止中';
-          overlayText.textContent = '準備ができたらゲームに戻ろう。';
-          startButton.textContent = 'ゲームに戻る';
-          overlay.hidden = false;
-          pauseButton.textContent = '再開';
-        } else if (state === 'paused') {
-          state = 'running';
-          overlay.hidden = true;
-          pauseButton.textContent = '一時停止';
-          lastFrame = performance.now();
-        }
-      }
-
-      function drawCell(context, x, y, size, type, alpha = 1) {
-        context.globalAlpha = alpha;
-        const inset = Math.max(1, size * .065);
-        const left = x * size + inset;
-        const top = y * size + inset;
-        const side = size - inset * 2;
-        const color = COLORS[type];
-        context.fillStyle = color;
-        context.shadowColor = color;
-        context.shadowBlur = alpha < 1 ? 0 : size * .34;
-        context.beginPath();
-        context.roundRect(left, top, side, side, Math.max(2, size * .14));
-        context.fill();
-        context.shadowBlur = 0;
-        context.globalAlpha = 1;
-        context.fillStyle = 'rgba(255,255,255,.23)';
-        context.fillRect(left + side * .15, top + side * .12, side * .7, Math.max(1, size * .055));
-      }
-
-      function drawBoard() {
-        ctx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
-        ctx.fillStyle = '#0a0d19';
-        ctx.fillRect(0, 0, boardCanvas.width, boardCanvas.height);
-        ctx.strokeStyle = 'rgba(165,180,255,.055)';
-        ctx.lineWidth = 1;
-        for (let x = 0; x <= COLS; x++) {
-          ctx.beginPath(); ctx.moveTo(x * SIZE + .5, 0); ctx.lineTo(x * SIZE + .5, ROWS * SIZE); ctx.stroke();
-        }
-        for (let y = 0; y <= ROWS; y++) {
-          ctx.beginPath(); ctx.moveTo(0, y * SIZE + .5); ctx.lineTo(COLS * SIZE, y * SIZE + .5); ctx.stroke();
-        }
-        if (!grid) return;
-        for (let y = 0; y < ROWS; y++) {
-          for (let x = 0; x < COLS; x++) {
-            if (grid[y][x]) drawCell(ctx, x, y, SIZE, grid[y][x]);
-          }
-        }
-        if (!piece) return;
-        let ghostY = piece.y;
-        while (!collides(piece, 0, ghostY - piece.y + 1, piece.matrix)) ghostY++;
-        for (let y = 0; y < piece.matrix.length; y++) {
-          for (let x = 0; x < piece.matrix[y].length; x++) {
-            if (!piece.matrix[y][x]) continue;
-            drawCell(ctx, piece.x + x, ghostY + y, SIZE, piece.type, .2);
-          }
-        }
-        for (let y = 0; y < piece.matrix.length; y++) {
-          for (let x = 0; x < piece.matrix[y].length; x++) {
-            if (piece.matrix[y][x]) drawCell(ctx, piece.x + x, piece.y + y, SIZE, piece.type);
-          }
-        }
-      }
-
-      function drawPreview(context, type) {
-        const canvas = context.canvas;
-        context.clearRect(0, 0, canvas.width, canvas.height);
-        if (!type) return;
-        const matrix = SHAPES[type];
-        const size = 21;
-        const offsetX = (canvas.width - matrix[0].length * size) / 2;
-        const offsetY = (canvas.height - matrix.length * size) / 2;
-        context.save();
-        context.translate(offsetX, offsetY);
-        for (let y = 0; y < matrix.length; y++) {
-          for (let x = 0; x < matrix[y].length; x++) {
-            if (matrix[y][x]) drawCell(context, x, y, size, type);
-          }
-        }
-        context.restore();
-      }
-
-      function drawPreviews() {
-        drawPreview(nextCtx, queue?.[0]);
-        drawPreview(heldCtx, held);
-        heldCanvas.hidden = held === null;
-        heldEmpty.hidden = held !== null;
-      }
-
-      function frame(timestamp) {
-        if (state === 'running') {
-          const elapsed = Math.min(timestamp - lastFrame, 100);
-          dropElapsed += elapsed;
-          if (dropElapsed >= dropInterval()) {
-            dropElapsed = 0;
-            if (!move(0, 1)) lockPiece();
-          }
-        }
-        lastFrame = timestamp;
-        drawBoard();
-        requestAnimationFrame(frame);
-      }
-
-      function runAction(action) {
-        if (state !== 'running') return;
-        if (action === 'left') move(-1, 0);
-        else if (action === 'right') move(1, 0);
-        else if (action === 'down') {
-          if (move(0, 1)) { score++; syncStats(); }
-          else lockPiece();
-          dropElapsed = 0;
-        } else if (action === 'rotate') rotate(1);
-        else if (action === 'rotateBack') rotate(-1);
-        else if (action === 'drop') hardDrop();
-        else if (action === 'hold') holdPiece();
-      }
-
-      document.addEventListener('keydown', event => {
-        const actions = {
-          ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'down',
-          ArrowUp: 'rotate', x: 'rotate', X: 'rotate', z: 'rotateBack', Z: 'rotateBack',
-          ' ': 'drop', c: 'hold', C: 'hold'
-        };
-        if (event.key === 'p' || event.key === 'P' || event.key === 'Escape') {
-          event.preventDefault();
-          togglePause();
           return;
         }
-        const action = actions[event.key];
-        if (action) {
-          event.preventDefault();
-          if (action === 'left' || action === 'right' || action === 'down') {
-            if (!event.repeat) runAction(action);
-          } else {
-            runAction(action);
+
+        if (!legalMoves(board, movedBy).length) {
+          endGame();
+          return;
+        }
+
+        turn = movedBy;
+        if (movedBy === BLACK) {
+          messageElement.textContent = 'あなたは置ける場所がないためパス。CPUの番です。';
+          render();
+          const currentGame = gameId;
+          cpuTimer = window.setTimeout(() => {
+            if (currentGame === gameId && !gameOver && turn === BLACK) {
+              turn = WHITE;
+              playCpu();
+            }
+          }, 500);
+        } else {
+          messageElement.textContent = 'CPUは置ける場所がないためパス。あなたの番です。';
+          render();
+        }
+      }
+
+      function playHuman(row, col) {
+        if (gameOver || turn !== BLACK) return;
+        const flips = getFlips(board, BLACK, row, col);
+        if (!flips.length) return;
+        board = applyMove(board, BLACK, { row, col, flips });
+        turn = BLACK;
+        advanceTurn();
+      }
+
+      function chooseCpuMove(moves) {
+        let bestScore = -Infinity;
+        let bestMoves = [];
+        for (const move of moves) {
+          const next = applyMove(board, WHITE, move);
+          const opponentMobility = legalMoves(next, BLACK).length;
+          const ownMobility = legalMoves(next, WHITE).length;
+          const currentScore = counts();
+          const occupied = currentScore.black + currentScore.white;
+          const discValue = occupied > 48 ? move.flips.length * 1.4 : move.flips.length * 0.15;
+          const score = WEIGHTS[move.row][move.col] + ownMobility * 2.2 - opponentMobility * 3.2 + discValue;
+          if (score > bestScore) {
+            bestScore = score;
+            bestMoves = [move];
+          } else if (score === bestScore) {
+            bestMoves.push(move);
           }
         }
-      });
+        return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+      }
 
-      document.querySelectorAll('[data-action]').forEach(button => {
-        button.addEventListener('click', () => runAction(button.dataset.action));
-      });
-      startButton.addEventListener('click', () => {
-        if (state === 'paused') togglePause();
-        else beginGame();
-      });
-      pauseButton.addEventListener('click', togglePause);
+      function playCpu() {
+        if (gameOver || turn !== WHITE) return;
+        const moves = legalMoves(board, WHITE);
+        if (!moves.length) {
+          turn = BLACK;
+          if (!legalMoves(board, BLACK).length) {
+            endGame();
+          } else {
+            messageElement.textContent = 'CPUは置ける場所がないためパス。あなたの番です。';
+            render();
+          }
+          return;
+        }
+        const move = chooseCpuMove(moves);
+        board = applyMove(board, WHITE, move);
+        turn = WHITE;
+        advanceTurn();
+      }
 
-      grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
-      bag = [];
-      queue = [];
-      refillQueue();
-      drawPreviews();
-      drawBoard();
-      requestAnimationFrame(frame);
+      function newGame() {
+        gameId++;
+        if (cpuTimer !== null) window.clearTimeout(cpuTimer);
+        cpuTimer = null;
+        board = Array.from({ length: SIZE }, () => Array(SIZE).fill(EMPTY));
+        board[3][3] = WHITE;
+        board[3][4] = BLACK;
+        board[4][3] = BLACK;
+        board[4][4] = WHITE;
+        turn = BLACK;
+        gameOver = false;
+        resultElement.classList.remove('show');
+        messageElement.textContent = '黒番です。置く場所を選んでください。';
+        render();
+      }
+
+      document.querySelector('#newGame').addEventListener('click', newGame);
+      document.querySelector('#newGameTop').addEventListener('click', newGame);
+      newGame();
     })();
   </script>
 </body>
