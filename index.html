@@ -3,61 +3,145 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>シンプル4人麻雀（土台）</title>
+  <title>シンプル4人麻雀</title>
   <style>
     :root {
-      --bg: #1a2a1a;
-      --panel: #243524;
-      --accent: #d4a853;
-      --text: #f0f0e8;
-      --muted: #9aaa9a;
-      --tile-w: 34px;
-      --tile-h: 46px;
+      --bg: #07150f;
+      --felt: #17432f;
+      --felt-dark: #0d3021;
+      --panel: rgba(10, 37, 25, 0.94);
+      --panel-2: rgba(255, 255, 255, 0.055);
+      --accent: #f1c85b;
+      --accent-2: #ff9e62;
+      --text: #f7f8ef;
+      --muted: #a6b5aa;
+      --tile-w: 38px;
+      --tile-h: 52px;
     }
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; }
-    body { padding: 8px; max-width: 430px; margin: 0 auto; overflow-x: hidden; }
-    h1 { font-size: 16px; margin: 6px 0 8px; text-align: center; color: var(--accent); letter-spacing: 1px; }
-    .info-bar { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; background: var(--panel); padding: 8px; border-radius: 8px; margin-bottom: 8px; }
-    .info-bar span { white-space: nowrap; }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
+    body {
+      background:
+        radial-gradient(circle at 50% 20%, rgba(69, 132, 91, 0.22), transparent 36rem),
+        linear-gradient(145deg, var(--bg), #0b1f16);
+      color: var(--text);
+      font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
+    }
+    .app {
+      width: min(100%, 470px);
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin: 0 auto;
+      padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 48px;
+      margin-bottom: 8px;
+      padding: 7px 10px;
+      border: 1px solid rgba(241, 200, 91, 0.14);
+      border-radius: 14px;
+      background: rgba(5, 21, 14, 0.72);
+      backdrop-filter: blur(10px);
+    }
+    h1 { margin: 0; font-size: 17px; letter-spacing: 0.04em; color: var(--accent); }
+    .round-chip {
+      min-width: 58px;
+      padding: 6px 8px;
+      text-align: center;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #183426;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .table {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px;
+      padding: 8px;
+      background:
+        linear-gradient(rgba(255,255,255,0.025), rgba(255,255,255,0)),
+        var(--felt);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28), inset 0 0 60px rgba(0, 0, 0, 0.16);
+      overflow: hidden;
+    }
+    .table::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.12;
+      background-image: repeating-linear-gradient(45deg, transparent 0 5px, rgba(255,255,255,0.08) 5px 6px);
+    }
+    .table > * { position: relative; z-index: 1; }
+    .info-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; min-height: 38px; font-size: 12px; margin-bottom: 7px; }
+    .info-bar > :nth-child(2) { text-align: center; }
+    .info-bar > :last-child { justify-self: end; }
     .label { color: var(--muted); }
-    .dora-box { display: flex; align-items: center; gap: 4px; }
-    .mini-tile { width: 26px; height: 36px; border: 1px solid #333; border-radius: 3px; background: #fffef8; color: #111; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; }
-    .players { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; font-size: 11px; margin-bottom: 8px; }
-    .pbox { background: var(--panel); padding: 4px 6px; border-radius: 4px; }
-    .pbox.active { outline: 2px solid var(--accent); }
-    .pname { color: var(--muted); }
-    .pscore { font-weight: 700; }
-    .river-wrap { background: #162016; border-radius: 6px; padding: 6px; margin-bottom: 8px; }
-    .river-title { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
-    .river { display: flex; flex-wrap: wrap; gap: 2px; min-height: 40px; }
-    .river-tile { width: 28px; height: 38px; border: 1px solid #444; border-radius: 2px; background: #fffef8; color: #111; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
-    .river-tile.latest { box-shadow: 0 0 0 2px var(--accent); }
-    .hand-wrap { background: var(--panel); border-radius: 8px; padding: 8px 6px; margin-bottom: 8px; }
-    .hand-title { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
-    .hand { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; align-items: flex-end; }
-    .tile { width: var(--tile-w); height: var(--tile-h); border: 2px solid #2a2a2a; border-radius: 4px; background: #fffef8; color: #111; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; cursor: pointer; user-select: none; transition: transform 0.1s ease; line-height: 1; }
-    .tile .sub { font-size: 10px; margin-left: 1px; }
-    .tile.selected { transform: translateY(-10px); border-color: var(--accent); box-shadow: 0 4px 8px rgba(0,0,0,0.4); }
-    .tile.man { color: #c00; }
-    .tile.pin { color: #06c; }
-    .tile.sou { color: #080; }
-    .tile.jihai { color: #111; }
-    .actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 10px; }
-    .btn { padding: 10px 14px; font-size: 13px; border: none; border-radius: 6px; background: var(--accent); color: #1a1a1a; font-weight: 700; cursor: pointer; }
-    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
-    .btn.secondary { background: #4a5a4a; color: var(--text); }
-    .msg { font-size: 12px; text-align: center; color: var(--accent); min-height: 18px; margin-bottom: 6px; }
-    .result { background: #0f1a0f; border: 1px solid var(--accent); border-radius: 8px; padding: 10px; margin-top: 8px; font-size: 13px; display: none; }
+    .dora-box { display: flex; align-items: center; gap: 5px; }
+    .mini-tile { width: 30px; height: 34px; border: 1px solid rgba(0,0,0,0.2); border-radius: 5px; background: #fffef8; color: #111; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; box-shadow: 0 3px 8px rgba(0,0,0,0.25); }
+    .players { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin-bottom: 7px; }
+    .pbox { min-width: 0; background: rgba(5, 26, 17, 0.78); border: 1px solid rgba(255,255,255,0.06); padding: 7px 8px; border-radius: 9px; transition: 0.18s ease; }
+    .pbox.active { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(241,200,91,0.22), 0 5px 16px rgba(0,0,0,0.18); background: rgba(35, 74, 50, 0.9); }
+    .pname { color: var(--muted); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pscore { margin-top: 2px; font-size: 13px; font-weight: 800; }
+    .river-wrap { background: rgba(5, 24, 16, 0.58); border: 1px solid rgba(255,255,255,0.055); border-radius: 12px; padding: 7px; margin-bottom: 7px; min-height: 70px; }
+    .river-title { font-size: 10px; color: var(--muted); margin-bottom: 5px; }
+    .river { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; min-height: 40px; align-content: start; }
+    .river-tile { height: 38px; border: 1px solid rgba(0,0,0,0.18); border-radius: 4px; background: #fffef8; color: #111; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; box-shadow: 0 3px 6px rgba(0,0,0,0.18); }
+    .river-tile.latest { outline: 2px solid var(--accent); outline-offset: -1px; }
+    .hand-wrap { background: rgba(5, 25, 17, 0.82); border: 1px solid rgba(255,255,255,0.07); border-radius: 14px; padding: 8px 5px 10px; margin-bottom: 7px; min-height: 82px; }
+    .hand-title { text-align: center; font-size: 10px; color: var(--muted); margin-bottom: 7px; }
+    .hand { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; align-items: flex-end; min-height: 52px; }
+    .tile { width: var(--tile-w); height: var(--tile-h); border: 0; border-radius: 6px; background: linear-gradient(145deg, #fffef8, #dddccf); color: #111; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 900; cursor: pointer; user-select: none; transition: transform 0.12s ease, box-shadow 0.12s ease; line-height: 1; box-shadow: 0 4px 0 #bdbdae, 0 7px 11px rgba(0,0,0,0.25); }
+    .tile.selected { transform: translateY(-9px); box-shadow: 0 4px 0 #d8b044, 0 10px 17px rgba(0,0,0,0.32), 0 0 0 2px var(--accent); }
+    .tile.man { color: #c92c2c; }
+    .tile.pin { color: #2474c5; }
+    .tile.sou { color: #278d52; }
+    .tile.jihai { color: #20251f; }
+    .msg { min-height: 24px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 12px; color: var(--accent); margin: 1px 0 5px; }
+    .actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 7px; }
+    .btn { min-height: 40px; padding: 8px 5px; font-size: 12px; border: 1px solid rgba(255,255,255,0.08); border-radius: 9px; background: linear-gradient(180deg, #f3cf70, #dda93e); color: #183426; font-weight: 900; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.18); }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.32; cursor: not-allowed; box-shadow: none; }
+    .btn.secondary { background: rgba(58, 82, 67, 0.96); color: var(--text); }
+    .btn.danger { background: linear-gradient(180deg, #f5a569, #dd7350); color: #35170f; }
+    .result { background: rgba(5, 20, 13, 0.96); border: 1px solid var(--accent); border-radius: 12px; padding: 10px; margin-bottom: 7px; font-size: 12px; display: none; }
     .result.show { display: block; }
     .result h3 { margin: 0 0 6px; font-size: 14px; color: var(--accent); }
     .result ul { margin: 4px 0 0 18px; padding: 0; }
-    .log { font-size: 10px; color: var(--muted); max-height: 80px; overflow-y: auto; background: #111a11; padding: 6px; border-radius: 4px; }
+    .log { font-size: 9px; color: var(--muted); max-height: 46px; overflow-y: auto; background: rgba(3, 16, 10, 0.62); border: 1px solid rgba(255,255,255,0.04); padding: 5px 7px; border-radius: 8px; }
+    @media (max-height: 720px) {
+      .topbar { min-height: 40px; }
+      .river-wrap { min-height: 58px; }
+      .river { min-height: 36px; }
+      .river-tile { height: 34px; }
+      .hand-wrap { min-height: 72px; }
+      .hand { min-height: 48px; }
+      .log { max-height: 36px; }
+    }
+    @media (max-width: 370px) {
+      :root { --tile-w: 34px; --tile-h: 48px; }
+      .tile { font-size: 15px; }
+      .btn { font-size: 11px; }
+    }
   </style>
 </head>
 <body>
-  <h1>🀄 シンプル麻雀（土台）</h1>
-
+  <main class="app">
+  <header class="topbar">
+    <h1>🀄 シンプル麻雀</h1>
+    <div class="round-chip" id="roundChip">東1局</div>
+  </header>
+  <section class="table">
   <div class="info-bar">
     <span><span class="label">局:</span> <span id="roundLabel">東1局</span></span>
     <span><span class="label">残り:</span> <span id="remainCount">70</span></span>
@@ -93,6 +177,8 @@
   </div>
 
   <div class="log" id="log"></div>
+  </section>
+  </main>
 
   <script>
   (function(){
@@ -133,6 +219,10 @@
       }
       return tile.n + (tile.t==='m'?'m':tile.t==='p'?'p':'s');
     }
+    function compareTiles(a,b){
+      const typeOrder = {m:0,p:1,s:2,z:3};
+      return (typeOrder[a.t]-typeOrder[b.t]) || (a.n-b.n);
+    }
     function tileClass(tile){
       if(tile.t==='m') return 'tile man';
       if(tile.t==='p') return 'tile pin';
@@ -158,6 +248,7 @@
     let selectedTileIdx = null;
     let phase = 'idle'; // idle|dealt|playing|ended
     let pendingRon = false;
+    let pendingRonFrom = null;
 
     const elHand = document.getElementById('hand');
     const elRiver = document.getElementById('river');
@@ -166,6 +257,7 @@
     const elRemain = document.getElementById('remainCount');
     const elDora = document.getElementById('doraDisplay');
     const elRound = document.getElementById('roundLabel');
+    const elRoundChip = document.getElementById('roundChip');
     const elPlayers = document.getElementById('playersBox');
     const btnDeal = document.getElementById('btnDeal');
     const btnDraw = document.getElementById('btnDraw');
@@ -217,6 +309,7 @@
       elRemain.textContent = String(wall.length);
       elDora.textContent = doraIndicator ? tileLabel(doraIndicator) : '?';
       elRound.textContent = '東'+(round+1)+'局';
+      elRoundChip.textContent = '東'+(round+1)+'局';
     }
 
     function onHandTileClick(idx){
@@ -240,6 +333,8 @@
       riichiDeclared = [false,false,false,false];
       lastDrawn = [null,null,null,null];
       selectedTileIdx = null;
+      pendingRon = false;
+      pendingRonFrom = null;
       // deal 13 each
       for(let r=0;r<13;r++){
         for(let p=0;p<4;p++){
@@ -247,6 +342,7 @@
         }
       }
       doraIndicator = wall.pop(); // simple dora indicator
+      for(let p=0;p<4;p++) hands[p].sort(compareTiles);
       currentPlayer = 0;
       phase = 'dealt';
       elMsg.textContent = '配牌しました。「ツモ」で開始';
@@ -307,7 +403,7 @@
       if(lastDrawn[p]) arr.push(lastDrawn[p]);
       arr.splice(idx,1);
       // if lastDrawn was discarded, that's fine
-      hands[p] = arr;
+      hands[p] = arr.sort(compareTiles);
       lastDrawn[p] = null;
     }
 
@@ -347,6 +443,7 @@
         const playerWinByRon = canWinByRon(hands[0].slice(), discarded);
         if(playerWinByRon){
           pendingRon = true;
+          pendingRonFrom = p;
           btnRon.disabled = false;
           btnPass.disabled = false;
           elMsg.textContent = 'ロン可能です！「ロン」または「スキップ」';
@@ -568,9 +665,7 @@
 
     function doRon(){
       if(!pendingRon) return;
-      // player ron on last discard (from previous cpu) - simplified: use rivers of last player? 
-      // For simplicity, we stored context not fully; handle basic: check last discarded by (currentPlayer-1+4)%4
-      const fromP = (currentPlayer-1+4)%4;
+      const fromP = pendingRonFrom ?? ((currentPlayer-1+4)%4);
       const discard = rivers[fromP][rivers[fromP].length-1];
       const arr = hands[0].slice();
       arr.push(discard);
@@ -626,13 +721,22 @@
     btnRiichi.addEventListener('click', doRiichi);
     btnRon.addEventListener('click', doRon);
     btnPass.addEventListener('click', ()=>{
+      const fromP = pendingRonFrom;
       pendingRon=false;
+      pendingRonFrom=null;
       btnRon.disabled=true;
       btnPass.disabled=true;
       elMsg.textContent='ロンを見送りました';
-      // continue cpu turn flow roughly
-      const np = (currentPlayer)%4;
-      if(np!==0){ setTimeout(()=>cpuTurn(np),300); }
+      if(fromP!==null){
+        const np=(fromP+1)%4;
+        currentPlayer=np===0?0:np;
+        if(np===0){
+          btnDraw.disabled=wall.length<=0;
+          elMsg.textContent='あなたの番：ツモしてください';
+        }else{
+          setTimeout(()=>cpuTurn(np),300);
+        }
+      }
       updateUI();
     });
 
