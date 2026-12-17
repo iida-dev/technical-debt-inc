@@ -313,7 +313,7 @@
     }
 
     function onHandTileClick(idx){
-      if(phase!=='playing' || currentPlayer!==0) return;
+      if(phase!=='playing' || currentPlayer!==0 || !lastDrawn[0]) return;
       const handCount = hands[0].length + (lastDrawn[0]?1:0);
       if(idx<0 || idx>=handCount) return;
       if(selectedTileIdx===idx){
@@ -370,41 +370,17 @@
     }
 
     function discardTile(p, idx){
-      const handArr = hands[p].slice();
-      if(lastDrawn[p]) handArr.push(lastDrawn[p]);
-      if(idx<0 || idx>=handArr.length) return;
-      const tile = handArr.splice(idx,1)[0];
-      // set hand (without drawn) = handArr minus? 
-      // handArr currently includes drawn if it was added; easier: rebuild
-      if(lastDrawn[p]){
-        // find which one: if idx == hands[p].length => drawn
-        if(idx === hands[p].length){
-          // discarded drawn tile
-          lastDrawn[p] = null;
-        } else {
-          hands[p] = handArr.filter((x,i)=>{
-            // remove the discarded one: we spliced it, so handArr is after splice
-            return true;
-          });
-          // simpler: reconstruct
-        }
-      }
-      // simpler approach
-      rebuildHandAfterDiscard(p, idx);
-      rivers[p].push(tile);
+      const displayedHand = hands[p].slice();
+      if(lastDrawn[p]) displayedHand.push(lastDrawn[p]);
+      if(idx<0 || idx>=displayedHand.length) return;
+
+      const tile = displayedHand.splice(idx,1)[0];
+      hands[p] = displayedHand.sort(compareTiles);
       lastDrawn[p] = null;
+      rivers[p].push(tile);
       log((p===0?'あなた':('CPU'+p))+' が '+tileLabel(tile)+' を切りました');
       // check ron by others? (simplified: only player can ron if cpu discards - not implemented deeply)
       nextTurnAfterDiscard(p, tile);
-    }
-
-    function rebuildHandAfterDiscard(p, idx){
-      const arr = hands[p].slice();
-      if(lastDrawn[p]) arr.push(lastDrawn[p]);
-      arr.splice(idx,1);
-      // if lastDrawn was discarded, that's fine
-      hands[p] = arr.sort(compareTiles);
-      lastDrawn[p] = null;
     }
 
     function nextTurnAfterDiscard(p, tile){
