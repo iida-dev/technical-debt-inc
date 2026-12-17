@@ -3,6 +3,23 @@ export const CPU = -1;
 export const BOARD_SIZE = 9;
 export const PIECE_TYPES = ['king', 'rook', 'bishop', 'gold', 'silver', 'knight', 'lance', 'pawn'];
 export const HAND_TYPES = ['rook', 'bishop', 'gold', 'silver', 'knight', 'lance', 'pawn'];
+export const TSUME_PUZZLES = [
+  {
+    title: '第1問・1手詰',
+    hint: '銀を敵陣へ進め、成る手を考えましょう。',
+    pieces: [[1, 'king', CPU], [5, 'knight', CPU], [14, 'knight', CPU], [18, 'bishop', HUMAN, true], [19, 'silver', HUMAN], [70, 'king', HUMAN]]
+  },
+  {
+    title: '第2問・1手詰',
+    hint: '龍の長い利きを使って、王の逃げ道をふさぎましょう。',
+    pieces: [[6, 'gold', HUMAN, true], [8, 'king', CPU], [74, 'rook', HUMAN, true], [75, 'king', HUMAN]]
+  },
+  {
+    title: '第3問・1手詰',
+    hint: '成銀を動かして、王手と逃げ道封じを両立させましょう。',
+    pieces: [[4, 'king', CPU], [22, 'silver', HUMAN, true], [61, 'king', HUMAN], [76, 'rook', HUMAN]]
+  }
+];
 
 const MATERIAL = { king: 0, rook: 1000, bishop: 850, gold: 600, silver: 500, knight: 350, lance: 300, pawn: 100 };
 const PROMOTED_VALUE = { rook: 300, bishop: 280, gold: 0, silver: 180, knight: 220, lance: 180, pawn: 180 };
@@ -30,6 +47,23 @@ export function createInitialState() {
   board[indexOf(1, 7)] = piece('bishop', CPU);
   board[indexOf(7, 1)] = piece('bishop', HUMAN);
   board[indexOf(7, 7)] = piece('rook', HUMAN);
+  const state = {
+    board,
+    hands: { [HUMAN]: emptyHand(), [CPU]: emptyHand() },
+    turn: HUMAN,
+    history: []
+  };
+  state.history.push({ key: positionKey(state), side: null, gaveCheck: false });
+  return state;
+}
+
+export function createPuzzleState(puzzleIndex) {
+  const puzzle = TSUME_PUZZLES[puzzleIndex];
+  if (!puzzle) throw new RangeError(`Unknown tsume puzzle: ${puzzleIndex}`);
+  const board = Array(SIZE * SIZE).fill(null);
+  for (const [square, type, side, promoted = false] of puzzle.pieces) {
+    board[square] = piece(type, side, promoted);
+  }
   const state = {
     board,
     hands: { [HUMAN]: emptyHand(), [CPU]: emptyHand() },

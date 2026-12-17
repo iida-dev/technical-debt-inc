@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   HUMAN, CPU, HAND_TYPES, createInitialState, legalMoves, applyMove, getWinner,
-  isInCheck, isDrawByRepetition, positionKey, chooseCpuMove
+  isInCheck, isDrawByRepetition, positionKey, chooseCpuMove, TSUME_PUZZLES, createPuzzleState
 } from './game.js';
 
 const emptyState = () => ({
@@ -122,6 +122,16 @@ test('rejects pawn-drop checkmate and recognizes fourfold repetition draws', () 
   repeated.history = Array.from({ length: 4 }, () => ({ key, side: HUMAN, gaveCheck: false }));
   assert.equal(isDrawByRepetition(repeated), true);
   assert.equal(getWinner(repeated), null);
+});
+
+test('each authored tsume puzzle has one legal mate-in-one solution', () => {
+  for (let puzzleIndex = 0; puzzleIndex < TSUME_PUZZLES.length; puzzleIndex++) {
+    const state = createPuzzleState(puzzleIndex);
+    assert.equal(isInCheck(state, CPU), false);
+    const solutions = legalMoves(state)
+      .filter(move => getWinner(applyMove(state, move)) === HUMAN);
+    assert.equal(solutions.length, 1, TSUME_PUZZLES[puzzleIndex].title);
+  }
 });
 
 test('CPU selects one of its legal moves', () => {
