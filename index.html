@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#17253a">
-  <meta name="description" content="1手詰の詰将棋に挑戦。3つの問題で詰みを見つけよう。">
+  <meta name="description" content="CPUと対局できる本将棋。">
   <link rel="icon" href="data:,">
-  <title>詰将棋 — 1手詰チャレンジ</title>
+  <title>本将棋 — CPU対戦</title>
   <style>
     :root {
       color-scheme: dark;
@@ -111,57 +111,56 @@
   <main class="app">
     <header class="topbar">
       <div class="brand">
-        <span class="mark" aria-hidden="true">詰</span>
-        <div><div class="eyebrow">TSUME-SHOGI PUZZLES</div><h1>詰将棋</h1></div>
+        <span class="mark" aria-hidden="true">将</span>
+        <div><div class="eyebrow">JAPANESE CHESS</div><h1>本将棋</h1></div>
       </div>
-      <button class="button" id="newGameTop" type="button">問題をやり直す</button>
+      <button class="button" id="newGameTop" type="button">新しい対局</button>
     </header>
-    <section class="layout" aria-label="詰将棋">
+    <section class="layout" aria-label="CPU対戦本将棋">
       <div class="game-panel">
         <div class="turnbar">
           <div>
-            <div class="turn-label" id="puzzleTitle">第1問・1手詰</div>
-            <div class="message" id="message" aria-live="polite">王を詰ませる一手を見つけよう。</div>
+            <div class="turn-label" id="turnLabel">先手・あなた</div>
+            <div class="message" id="message" aria-live="polite">動かす駒を選んでください。</div>
           </div>
-          <div class="turn-indicator"><span class="side-mark" id="turnMark">攻</span><span>あなたの番</span></div>
+          <div class="turn-indicator"><span class="side-mark" id="turnMark">歩</span><span id="turnName">あなた</span></div>
         </div>
-        <div class="hands" id="cpuHand" aria-label="玉方の持ち駒" hidden></div>
+        <div class="hands" id="cpuHand" aria-label="後手の持ち駒"></div>
         <div class="file-labels" aria-hidden="true"><span>９</span><span>８</span><span>７</span><span>６</span><span>５</span><span>４</span><span>３</span><span>２</span><span>１</span></div>
-        <div class="board-frame"><div class="board" id="board" role="grid" aria-label="詰将棋の盤面"></div></div>
+        <div class="board-frame"><div class="board" id="board" role="grid" aria-label="本将棋の盤面"></div></div>
         <div class="promotion-choice" id="promotionChoice" hidden>
           <span>成りますか？</span>
           <button class="button primary" id="promoteYes" type="button">成る</button>
           <button class="button" id="promoteNo" type="button">成らない</button>
         </div>
-        <div class="hands" id="humanHand" aria-label="攻め方の持ち駒" hidden></div>
-        <div class="score-row" aria-label="詰将棋の役">
-          <div class="player active"><span class="side-mark">攻</span><span class="player-name">攻め方・あなた</span></div>
+        <div class="hands" id="humanHand" aria-label="先手の持ち駒"></div>
+        <div class="score-row" aria-label="対局者">
+          <div class="player active" id="humanCard"><span class="side-mark">歩</span><span class="player-name">先手・あなた</span></div>
           <div class="score-divider">VS</div>
-          <div class="player cpu"><span class="side-mark cpu">玉</span><span class="player-name">玉方</span></div>
+          <div class="player cpu" id="cpuCard"><span class="side-mark cpu">王</span><span class="player-name">後手・CPU</span></div>
         </div>
         <div class="result" id="result" aria-live="polite"></div>
       </div>
       <aside class="side" aria-label="対局情報">
         <div class="side-card">
-          <div class="card-label">この問題</div>
-          <div class="hint" id="puzzleHint">王を詰ませる一手を見つけよう。</div>
-          <div class="hint">攻め方は必ず王手をかけます。玉方の王に合法手がなくなれば正解です。持ち駒はクリックしてから盤の空きマスを選んで打てます。</div>
+          <div class="card-label">遊び方</div>
+          <div class="hint">駒を選ぶと動けるマスが光ります。相手の駒を取ると持ち駒になり、自分の番に盤へ打てます。駒は敵陣（相手側3段）で成れます。王手を防げないと負けです。</div>
+          <div class="hint">歩・香は最奥段、桂は奥から2段目まで進むと必ず成ります。同じ筋に未成の歩を2枚置く（二歩）ことはできません。</div>
         </div>
         <div class="side-card">
-          <div class="card-label">詰将棋のルール</div>
-          <div class="hint">攻め方は一手で王を詰ませます。玉方は盤上の駒だけで受け、持ち駒は使いません。正解の一手を指すと次の問題へ進めます。</div>
+          <div class="card-label">駒の動き</div>
+          <div class="hint">王：周囲1マス<br>飛：タテ・ヨコ／角：ナナメ<br>金：前3・横2・後ろ1<br>銀：前3・後ろナナメ<br>桂：前に2＋横1／香：前へ直進<br>歩：前へ1マス</div>
         </div>
         <div class="side-card">
-          <div class="card-label">問題を選ぶ</div>
-          <button class="button primary new-game" id="nextPuzzle" type="button">次の問題へ</button>
-          <button class="button new-game" id="newGame" type="button">この問題をやり直す</button>
+          <div class="card-label">新しい対局</div>
+          <button class="button primary new-game" id="newGame" type="button">もう一度遊ぶ</button>
         </div>
       </aside>
     </section>
-    <footer>王手をかけ、玉方の王に逃げ道がない一手を見つけよう。</footer>
+    <footer>先手はあなた、後手はCPUです。王手と詰みのある本将棋を楽しもう。</footer>
   </main>
   <script type="module">
-    import { HUMAN, CPU, HAND_TYPES, TSUME_PUZZLES, createPuzzleState, legalMoves, applyMove, getWinner, isInCheck } from './game.js';
+    import { HUMAN, CPU, HAND_TYPES, createInitialState, legalMoves, applyMove, getWinner, isDrawByRepetition, isInCheck, chooseCpuMove } from './game.js';
 
     const PIECES = {
       king: { name: '王', promoted: '王' },
@@ -177,12 +176,14 @@
     const messageElement = document.querySelector('#message');
     const resultElement = document.querySelector('#result');
     const promotionChoice = document.querySelector('#promotionChoice');
+    const humanCard = document.querySelector('#humanCard');
+    const cpuCard = document.querySelector('#cpuCard');
     const humanHandElement = document.querySelector('#humanHand');
     const cpuHandElement = document.querySelector('#cpuHand');
     let state;
     let selected = null;
     let pendingPromotion = null;
-    let puzzleIndex = 0;
+    let cpuWorker = null;
     let gameOver = false;
 
     function movesFromSelection() {
@@ -194,8 +195,6 @@
 
     function drawHand(element, side) {
       element.replaceChildren();
-      const countTotal = HAND_TYPES.reduce((total, type) => total + state.hands[side][type], 0);
-      element.hidden = countTotal === 0;
       const label = document.createElement('span');
       label.className = 'hands-label';
       label.textContent = side === CPU ? '後手の持ち駒' : '先手の持ち駒';
@@ -251,24 +250,70 @@
       drawHand(cpuHandElement, CPU);
       drawHand(humanHandElement, HUMAN);
       promotionChoice.hidden = !pendingPromotion;
-      document.querySelector('#turnMark').textContent = '攻';
-      document.querySelector('#turnMark').classList.remove('cpu');
+      const humanTurn = state.turn === HUMAN && !gameOver;
+      humanCard.classList.toggle('active', humanTurn);
+      cpuCard.classList.toggle('active', state.turn === CPU && !gameOver);
+      document.querySelector('#turnLabel').textContent = humanTurn ? '先手・あなた' : gameOver ? '対局終了' : '後手・CPU';
+      document.querySelector('#turnName').textContent = gameOver ? '終了' : humanTurn ? 'あなた' : 'CPU';
+      document.querySelector('#turnMark').textContent = humanTurn ? '歩' : '王';
+      document.querySelector('#turnMark').classList.toggle('cpu', !humanTurn);
+    }
+
+    function finishIfNeeded() {
+      if (isDrawByRepetition(state)) {
+        gameOver = true;
+        selected = null;
+        pendingPromotion = null;
+        resultElement.textContent = '千日手です。引き分け！';
+        resultElement.classList.add('show');
+        messageElement.textContent = '同じ局面が4回現れました。';
+        render();
+        return true;
+      }
+      const winner = getWinner(state);
+      if (winner !== null) {
+        gameOver = true;
+        selected = null;
+        pendingPromotion = null;
+        resultElement.textContent = winner === HUMAN ? 'あなたの勝ち！ おめでとうございます。' : 'CPUの勝ち！ また挑戦してください。';
+        resultElement.classList.add('show');
+        messageElement.textContent = '対局終了';
+        render();
+        return true;
+      }
+      return false;
+    }
+
+    function scheduleCpu() {
+      messageElement.textContent = 'CPUが考えています…';
+      render();
+      const worker = new Worker('./cpu.js', { type: 'module' });
+      cpuWorker = worker;
+      function playCpuMove(move) {
+        if (cpuWorker !== worker) return;
+        worker.terminate();
+        cpuWorker = null;
+        state = applyMove(state, move);
+        if (!finishIfNeeded()) {
+          messageElement.textContent = isInCheck(state, HUMAN) ? '王手です。王手を防いでください。' : 'あなたの番です。';
+          render();
+        }
+      }
+      worker.addEventListener('message', event => playCpuMove(event.data), { once: true });
+      worker.addEventListener('error', event => {
+        event.preventDefault();
+        if (cpuWorker === worker) playCpuMove(chooseCpuMove(state, 1));
+      }, { once: true });
+      worker.postMessage(state);
     }
 
     function play(move) {
+      state = applyMove(state, move);
       selected = null;
       pendingPromotion = null;
-      const next = applyMove(state, move);
-      if (getWinner(next) === HUMAN) {
-        state = next;
-        gameOver = true;
-        resultElement.textContent = '正解！見事な詰みです。';
-        resultElement.classList.add('show');
-        messageElement.textContent = 'お見事！次の問題にも挑戦しよう。';
-      } else {
-        messageElement.textContent = isInCheck(next, CPU) ? '王手ですが、まだ逃げ道があります。別の一手を探そう。' : '王手になっていません。王手の一手を探そう。';
-      }
-      render();
+      resultElement.classList.remove('show');
+      if (finishIfNeeded()) return;
+      scheduleCpu();
     }
 
     function clickCell(square) {
@@ -300,14 +345,14 @@
     }
 
     function newGame() {
-      state = createPuzzleState(puzzleIndex);
+      cpuWorker?.terminate();
+      cpuWorker = null;
+      state = createInitialState();
       selected = null;
       pendingPromotion = null;
       gameOver = false;
       resultElement.classList.remove('show');
-      document.querySelector('#puzzleTitle').textContent = TSUME_PUZZLES[puzzleIndex].title;
-      document.querySelector('#puzzleHint').textContent = TSUME_PUZZLES[puzzleIndex].hint;
-      messageElement.textContent = '王を詰ませる一手を見つけよう。';
+      messageElement.textContent = '動かす駒を選んでください。';
       render();
     }
 
@@ -315,10 +360,6 @@
     document.querySelector('#promoteNo').addEventListener('click', () => choosePromotion(false));
     document.querySelector('#newGame').addEventListener('click', newGame);
     document.querySelector('#newGameTop').addEventListener('click', newGame);
-    document.querySelector('#nextPuzzle').addEventListener('click', () => {
-      puzzleIndex = (puzzleIndex + 1) % TSUME_PUZZLES.length;
-      newGame();
-    });
     newGame();
   </script>
 </body>

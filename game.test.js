@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   HUMAN, CPU, HAND_TYPES, createInitialState, legalMoves, applyMove, getWinner,
-  isInCheck, isDrawByRepetition, positionKey, chooseCpuMove, TSUME_PUZZLES, createPuzzleState
+  isInCheck, isDrawByRepetition, positionKey, chooseCpuMove
 } from './game.js';
 
 const emptyState = () => ({
@@ -45,6 +45,21 @@ test('supports shogi movement directions for both sides', () => {
   assert.ok(moves.some(move => move.from === 40 && move.to === 21));
   assert.ok(moves.some(move => move.from === 40 && move.to === 23));
   assert.ok(!moves.some(move => move.from === 40 && move.to === 47));
+});
+
+test('dragon and horse gain one-step moves while retaining their sliding moves', () => {
+  for (const [type, targets, illegal] of [
+    ['rook', [30, 32, 48, 50, 4, 36], 20],
+    ['bishop', [31, 39, 41, 49, 10, 16], 22]
+  ]) {
+    const state = emptyState();
+    put(state, 8, 3, 'king', HUMAN);
+    put(state, 0, 5, 'king', CPU);
+    put(state, 4, 4, type, HUMAN, true);
+    const destinations = legalMoves(state).filter(move => move.from === 40).map(move => move.to);
+    assert.ok(targets.every(square => destinations.includes(square)));
+    assert.ok(!destinations.includes(illegal));
+  }
 });
 
 test('allows optional promotion in the enemy camp and forces promotion on the last rank', () => {
@@ -122,16 +137,6 @@ test('rejects pawn-drop checkmate and recognizes fourfold repetition draws', () 
   repeated.history = Array.from({ length: 4 }, () => ({ key, side: HUMAN, gaveCheck: false }));
   assert.equal(isDrawByRepetition(repeated), true);
   assert.equal(getWinner(repeated), null);
-});
-
-test('each authored tsume puzzle has one legal mate-in-one solution', () => {
-  for (let puzzleIndex = 0; puzzleIndex < TSUME_PUZZLES.length; puzzleIndex++) {
-    const state = createPuzzleState(puzzleIndex);
-    assert.equal(isInCheck(state, CPU), false);
-    const solutions = legalMoves(state)
-      .filter(move => getWinner(applyMove(state, move)) === HUMAN);
-    assert.equal(solutions.length, 1, TSUME_PUZZLES[puzzleIndex].title);
-  }
 });
 
 test('CPU selects one of its legal moves', () => {
