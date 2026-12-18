@@ -2,29 +2,30 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>月影麻雀</title>
+<title>ソフト開発日誌｜会社経営シミュレーション</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./table.css">
-<header><h1>☾ 月影麻雀</h1><span id="mode"></span><button id="settings">対局設定</button></header>
+<link rel="stylesheet" href="style.css">
+<header><h1><i>&lt;/&gt;</i> ソフト開発日誌</h1><button id="guide">遊び方</button><button id="reset">最初から</button></header>
 <main>
-  <section id="table">
-    <div id="center"></div>
-    <div id="seats"></div>
-  </section>
-  <section id="tray">
-    <div id="status" role="status"></div>
-    <div id="hand"></div>
-    <div id="actions"></div>
-  </section>
+<section class="row"><div><small id="date"></small><h2 id="company"></h2></div><button id="rename">社名変更</button></section>
+<section id="metrics"></section>
+<div class="layout">
+<div>
+<section class="panel office">
+<canvas width="320" height="138" aria-label="社員が働くオフィス"></canvas>
+<div class="row"><strong id="team"></strong><button id="hire">＋ 採用する</button></div>
+</section>
+<section class="panel"><h3>受託案件</h3><div id="jobs"></div></section>
+<section class="panel"><h3>経営日誌</h3><div id="log" aria-live="polite"></div></section>
+</div>
+<div>
+<section class="panel"><small>36か月目の目標</small><h3>資金 3,000万円 ＋ 契約 100社</h3><div id="goal"></div></section>
+<section class="panel"><h3>今月の人員配置</h3><div id="allocation"></div>
+<div id="forecast"></div><button class="primary" id="advance">今月を進める　▶</button></section>
+<section class="panel"><h3>自社製品　CloudNote</h3><div id="product"></div></section>
+</div>
+</div>
 </main>
-<dialog id="options">
-  <h2>対局設定</h2>
-  <label>対局形式 <select id="length"><option value="0">一局戦</option><option value="1" selected>東風戦</option><option value="2">半荘戦</option></select></label>
-  <label>進行速度 <select id="speed"><option value="1">標準</option><option value="0.4">高速</option></select></label>
-  <p>四人打ち ・ 赤牌あり ・ 喰いタンあり</p>
-  <p>新しい対局を始めると今の対局は終了します。</p>
-  <button id="back">戻る</button> <button id="start">新しい対局</button>
-</dialog>
-<dialog id="result"><div id="details"></div><button id="next">続ける</button></dialog>
-<script type="module" src="./mahjong.js"></script>
+<dialog><form id="form"><h2 id="title"></h2><div id="body"></div><div class="row"><button type="button" id="cancel">戻る</button><button class="primary" id="ok">決定</button></div></form></dialog>
+<script type="module" src="studio.js"></script>
 </html>

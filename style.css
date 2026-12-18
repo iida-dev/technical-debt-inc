@@ -1,0 +1,55 @@
+*{box-sizing:border-box}
+body{margin:0;background:#eef2fb;color:#192849;font:14px/1.6 system-ui,sans-serif}
+header,main{max-width:1080px;margin:auto;padding:16px 22px}
+header,.row,h1,#metrics,.job,.control{display:flex;align-items:center;gap:10px}
+header{border-bottom:1px solid #cfd8ea}
+h1{font-size:20px;margin:0 auto 0 0;letter-spacing:.04em}
+i{background:#5445d9;color:white;border-radius:10px;font:bold 18px monospace;padding:9px}
+h2,h3,p{margin:0}
+h2{font-size:24px;overflow-wrap:anywhere}
+h3{font-size:16px;margin-bottom:10px}
+small,#log,p{font-size:13px;color:#526381}
+small{font-weight:650}
+.row,.job{justify-content:space-between}
+button,input{font:inherit;color:inherit;background:white;border:1px solid #c9d3e6;border-radius:9px;padding:7px 12px;font-weight:650}
+button{cursor:pointer;white-space:nowrap}
+button:hover:enabled{border-color:#5145d7;color:#5145d7}
+button:disabled{opacity:.43;cursor:default}
+.primary{background:#5145d7;color:white;border:0;padding:13px 18px}
+.primary:hover:enabled{background:#3d32b7;color:white}
+#advance{width:100%;font-size:16px}
+#metrics{margin:16px 0;display:grid;grid-template-columns:repeat(4,1fr)}
+#metrics div{background:#1e3056;padding:14px 18px;border-radius:13px;color:white}
+#metrics small{color:#c8d6ff}
+#metrics b{display:block;font-size:22px}
+#metrics div:first-child b{color:#83f0d4}
+.layout{display:grid;grid-template-columns:1.55fr 1fr;gap:18px}
+.panel,dialog{background:white;border:1px solid #d7dff0;border-radius:16px;padding:19px;box-shadow:0 4px 10px #20305e06;margin-bottom:16px}
+.office{overflow:hidden;padding:0}
+.office .row{padding:12px 18px}
+canvas{width:100%;display:block;image-rendering:pixelated}
+.job,.control,#log div{padding:10px 0;border-top:1px solid #e7ebf5}
+.control div{flex:1}
+.control button{padding:3px 10px;font-size:18px}
+#forecast{background:#f1f4fc;padding:12px;border-radius:10px;margin:8px 0 12px}
+.warn{color:#bc3b32}
+progress{width:100%;accent-color:#5145d7;height:12px}
+dialog{margin:auto;width:min(92%,440px);color:inherit}
+dialog::backdrop{background:#10224794}
+#body{margin:16px 0;white-space:pre-line}
+input{width:100%}
+@media(max-width:760px){
+header,main{padding:12px}
+h1{font-size:16px}
+header button{padding:5px;font-size:12px}
+.layout{display:flex;flex-direction:column;gap:0}
+.layout>div{display:contents}
+.office{order:-3}
+#metrics{grid-template-columns:1fr 1fr}
+#metrics div{padding:9px 12px}
+#metrics b{font-size:18px}
+.panel{padding:14px}
+.office{padding:0}
+.panel:has(#log){order:3}
+.panel:has(#goal){order:2}
+}
