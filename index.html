@@ -2,30 +2,22 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ソフト開発日誌｜会社経営シミュレーション</title>
+<title>星獣決闘 | STARBOUND DUEL</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
-<header><h1><i>&lt;/&gt;</i> ソフト開発日誌</h1><button id="guide">遊び方</button><button id="reset">最初から</button></header>
+<link rel="stylesheet" href="./style.css">
+<header><h1>✦ 星獣決闘</h1><button id="rules">遊び方</button><button id="new">デッキ変更・再戦</button></header>
 <main>
-<section class="row"><div><small id="date"></small><h2 id="company"></h2></div><button id="rename">社名変更</button></section>
-<section id="metrics"></section>
-<div class="layout">
-<div>
-<section class="panel office">
-<canvas width="320" height="138" aria-label="社員が働くオフィス"></canvas>
-<div class="row"><strong id="team"></strong><button id="hire">＋ 採用する</button></div>
-</section>
-<section class="panel"><h3>受託案件</h3><div id="jobs"></div></section>
-<section class="panel"><h3>経営日誌</h3><div id="log" aria-live="polite"></div></section>
-</div>
-<div>
-<section class="panel"><small>36か月目の目標</small><h3>資金 3,000万円 ＋ 契約 100社</h3><div id="goal"></div></section>
-<section class="panel"><h3>今月の人員配置</h3><div id="allocation"></div>
-<div id="forecast"></div><button class="primary" id="advance">今月を進める　▶</button></section>
-<section class="panel"><h3>自社製品　CloudNote</h3><div id="product"></div></section>
-</div>
-</div>
+  <section id="arena">
+    <div class="leader" id="cpu"></div>
+    <div class="field" id="opponent"></div>
+    <div class="line"><b id="turn"></b><span role="status" id="status"></span><button id="end">ターン終了 ▸</button></div>
+    <div class="field" id="own"></div>
+    <div class="leader" id="human"></div>
+  </section>
+  <div class="bar"><strong>あなたの手札</strong><button id="history">対戦ログ</button></div>
+  <div id="hand"></div>
+  <div id="detail"></div>
 </main>
-<dialog><form id="form"><h2 id="title"></h2><div id="body"></div><div class="row"><button type="button" id="cancel">戻る</button><button class="primary" id="ok">決定</button></div></form></dialog>
-<script type="module" src="studio.js"></script>
+<dialog><h2></h2><div id="content"></div><form method="dialog"><button>閉じる</button></form></dialog>
+<script type="module" src="./ui.js"></script>
 </html>
