@@ -1,366 +1,174 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#17253a">
-  <meta name="description" content="CPUと対局できる本将棋。">
-  <link rel="icon" href="data:,">
-  <title>本将棋 — CPU対戦</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>4人麻雀</title>
   <style>
     :root {
-      color-scheme: dark;
-      --panel: #1b2940;
-      --line: #ffffff19;
-      --ink: #f7f1df;
-      --muted: #b6b2a7;
-      --wood: #dfa952;
-      --wood-light: #f1ce7c;
-      --mint: #a4efd5;
+      --bg: #07150f;
+      --felt: #17432f;
+      --accent: #f1c85b;
+      --text: #f7f8ef;
+      --muted: #a6b5aa;
+      --tile-w: 38px;
+      --tile-h: 52px;
     }
     * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
     body {
+      background:
+        radial-gradient(circle at 50% 20%, rgba(69, 132, 91, 0.22), transparent 36rem),
+        linear-gradient(145deg, var(--bg), #0b1f16);
+      color: var(--text);
+      font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
+    }
+    .app {
+      width: min(100%, 470px);
       min-height: 100vh;
       min-height: 100dvh;
-      margin: 0;
-      color: var(--ink);
-      background: radial-gradient(ellipse at 50% 0, #354968 0, transparent 38rem), linear-gradient(155deg, #111a2b, #19263a 55%, #101827);
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      margin: 0 auto;
+      padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
     }
-    button { font: inherit; }
-    .app { width: min(100%, 980px); min-height: 100vh; min-height: 100dvh; margin: auto; padding: max(20px, env(safe-area-inset-top)) 16px max(22px, env(safe-area-inset-bottom)); }
-    .topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 auto 15px; max-width:860px; }
-    .brand { display:flex; align-items:center; gap:11px; }
-    .mark { display:grid; place-items:center; width:38px; height:38px; border:1px solid #ffe4a755; border-radius:12px; background:#e9b65b20; font-size:23px; }
-    .eyebrow { color:var(--muted); font-size:9px; font-weight:800; letter-spacing:.2em; }
-    h1 { margin:2px 0 0; font-size:20px; font-weight:900; letter-spacing:.09em; }
-    .button { border:1px solid var(--line); border-radius:10px; padding:10px 14px; color:var(--ink); background:#ffffff0b; font-size:11px; font-weight:800; cursor:pointer; touch-action:manipulation; }
-    .button:active { transform:scale(.97); }
-    .button.primary { border-color:#a4efd5; color:#14231f; background:linear-gradient(135deg,#b3f5da,#8bdbc5); }
-    .layout { display:grid; grid-template-columns:minmax(0, 620px) 190px; gap:14px; justify-content:center; align-items:start; }
-    .game-panel, .side-card { border:1px solid var(--line); border-radius:17px; background:linear-gradient(145deg,#202f48f5,#172238f7); box-shadow:0 16px 42px #050a1680; }
-    .game-panel { padding:14px; }
-    .turnbar { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:45px; margin-bottom:8px; }
-    .turn-label, .card-label { color:var(--muted); font-size:9px; font-weight:850; letter-spacing:.17em; }
-    .message { overflow:hidden; margin-top:3px; font-size:12px; font-weight:750; text-overflow:ellipsis; white-space:nowrap; }
-    .turn-indicator { display:flex; align-items:center; gap:7px; flex:none; padding:7px 10px; border:1px solid var(--line); border-radius:999px; background:#ffffff08; font-size:10px; font-weight:800; }
-    .side-mark { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:#f3d37e; font-size:14px; }
-    .side-mark.cpu { background:#b9c9eb; }
-    .hands { display:flex; align-items:center; justify-content:center; gap:7px; min-height:45px; margin:5px 0; }
-    .hands-label { width:55px; flex:none; color:var(--muted); text-align:center; font-size:10px; font-weight:800; }
-    .hand { display:flex; flex:1; justify-content:center; gap:5px; min-width:0; }
-    .hand-piece { position:relative; display:grid; place-items:center; width:43px; height:40px; padding:0; border:1px solid #d6bd8155; border-radius:9px; color:#45351e; background:linear-gradient(145deg,#f8e6b9,#ddbd75); font-size:19px; font-weight:900; cursor:pointer; }
-    .hand-piece.cpu { border-color:#99aacb77; color:#34435e; background:linear-gradient(145deg,#e0e9fa,#b9c8e3); }
-    .hand-piece.selected { outline:3px solid #8ce2bf; }
-    .hand-piece:disabled { opacity:.62; cursor:default; }
-    .hand-count { position:absolute; right:3px; bottom:0; font-size:10px; font-weight:900; }
-    .board-frame { padding:7px; border:1px solid #ffffff25; border-radius:13px; background:#9b642d; box-shadow:inset 0 0 0 1px #0002,0 8px 24px #0004; }
-    .board { display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); gap:2px; overflow:hidden; border:2px solid #a3692f; border-radius:7px; background:#a3692f; }
-    .cell { position:relative; display:grid; place-items:center; aspect-ratio:1; min-width:0; padding:0; border:0; border-radius:1px; color:#4d351d; background:linear-gradient(145deg,var(--wood-light),var(--wood)); cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
-    .cell:focus-visible { z-index:2; outline:3px solid #fff4ad; outline-offset:-3px; }
-    .cell.selected { box-shadow:inset 0 0 0 3px #4fc798; }
-    .cell.legal::after { content:""; position:absolute; width:17%; height:17%; border:1px solid #517e52; border-radius:50%; background:#d9f6b9; box-shadow:0 0 7px #f0ffb3; }
-    .cell.capture::after { content:""; position:absolute; inset:3px; border:2px solid #e3553d; border-radius:4px; pointer-events:none; }
-    .piece { position:relative; display:grid; place-items:center; width:82%; height:84%; border:1px solid #c18b3f; border-radius:35% 35% 25% 25%; color:#543b20; background:linear-gradient(145deg,#fff1c8,#f2d794 68%,#d9b866); box-shadow:inset 0 2px 3px #fff9,0 2px 3px #684a2544; font-size:clamp(12px,3.8vw,23px); font-weight:900; line-height:1; }
-    .piece.cpu { transform:rotate(180deg); border-color:#7c94b8; color:#2c3953; background:linear-gradient(145deg,#e7efff,#bdcbe5 70%,#a7b7d5); }
-    .piece.promoted { color:#b4483e; }
-    .file-labels { display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); margin:0 7px 3px; color:#f1d393; text-align:center; font-size:10px; font-weight:800; }
-    .promotion-choice { display:flex; align-items:center; justify-content:center; gap:10px; margin-top:10px; padding:9px; border:1px solid #a4efd555; border-radius:10px; background:#a4efd50b; font-size:12px; }
-    .promotion-choice[hidden] { display:none; }
-    .score-row { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; margin-top:10px; }
-    .player { display:flex; align-items:center; gap:8px; padding:9px 10px; border:1px solid var(--line); border-radius:11px; background:#ffffff05; }
-    .player.active { border-color:#a4efd575; background:#a4efd510; }
-    .player.cpu.active { border-color:#aebff575; background:#aebff510; }
-    .player-name { color:var(--muted); font-size:10px; font-weight:700; }
-    .score-divider { color:#9ca8bd; font-size:10px; font-weight:900; }
-    .result { display:none; margin-top:11px; padding:10px 12px; border:1px solid #a4efd555; border-radius:11px; color:#cbf8e9; background:#a4efd50b; text-align:center; font-size:13px; font-weight:800; }
-    .result.show { display:block; }
-    .side { display:grid; gap:10px; }
-    .side-card { padding:13px; }
-    .hint { margin-top:10px; color:var(--muted); font-size:10px; line-height:1.85; }
-    .new-game { width:100%; min-height:42px; margin-top:9px; }
-    footer { margin:14px auto 0; color:#9aa7bc; text-align:center; font-size:10px; }
-    @media (max-width:760px) {
-      .app { padding-right:10px; padding-left:10px; }
-      .layout { grid-template-columns:minmax(0,620px); gap:9px; }
-      .game-panel { padding:9px; }
-      .side { grid-template-columns:1fr 1fr; gap:8px; }
-      .side-card { padding:10px; }
-      .side-card .hint { display:none; }
-      .side-card:last-child { grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; gap:10px; }
-      .side-card:last-child .card-label { display:none; }
-      .new-game { width:auto; min-width:120px; margin:0; }
-      .board-frame { padding:4px; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 48px;
+      margin-bottom: 8px;
+      padding: 7px 10px;
+      border: 1px solid rgba(241, 200, 91, 0.14);
+      border-radius: 14px;
+      background: rgba(5, 21, 14, 0.72);
+      backdrop-filter: blur(10px);
     }
-    @media (max-width:390px) {
-      .app { padding-right:5px; padding-left:5px; }
-      .topbar h1 { font-size:17px; }
-      .button { padding:9px 10px; }
-      .game-panel { padding:6px; }
-      .board-frame { padding:2px; }
-      .board { gap:1px; }
-      .hands { gap:2px; }
-      .hands-label { width:43px; font-size:9px; }
-      .hand-piece { width:35px; height:36px; font-size:16px; }
-      .piece { font-size:clamp(11px,4vw,16px); }
+    h1 { margin: 0; font-size: 17px; letter-spacing: 0.04em; color: var(--accent); }
+    .round-chip {
+      min-width: 58px;
+      padding: 6px 8px;
+      text-align: center;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #183426;
+      font-size: 12px;
+      font-weight: 800;
     }
-    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
+    .table {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px;
+      padding: 8px;
+      background:
+        linear-gradient(rgba(255,255,255,0.025), rgba(255,255,255,0)),
+        var(--felt);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28), inset 0 0 60px rgba(0, 0, 0, 0.16);
+      overflow: hidden;
+    }
+    .table::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.12;
+      background-image: repeating-linear-gradient(45deg, transparent 0 5px, rgba(255,255,255,0.08) 5px 6px);
+    }
+    .table > * { position: relative; z-index: 1; }
+    .info-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; min-height: 38px; font-size: 12px; margin-bottom: 7px; }
+    .info-bar > :nth-child(2) { text-align: center; }
+    .info-bar > :last-child { justify-self: end; }
+    .label { color: var(--muted); }
+    .dora-box { display: flex; align-items: center; gap: 5px; }
+    .mini-tile { width: 30px; height: 34px; border: 1px solid rgba(0,0,0,0.2); border-radius: 5px; background: #fffef8; color: #111; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; box-shadow: 0 3px 8px rgba(0,0,0,0.25); }
+    .players { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin-bottom: 7px; }
+    .pbox { min-width: 0; background: rgba(5, 26, 17, 0.78); border: 1px solid rgba(255,255,255,0.06); padding: 7px 8px; border-radius: 9px; transition: 0.18s ease; }
+    .pbox.active { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(241,200,91,0.22), 0 5px 16px rgba(0,0,0,0.18); background: rgba(35, 74, 50, 0.9); }
+    .pname { color: var(--muted); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pscore { margin-top: 2px; font-size: 13px; font-weight: 800; }
+    .river { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; min-height: 80px; margin-top: 6px; align-content: start; }
+    .river-tile { height: 24px; border: 1px solid rgba(0,0,0,0.18); border-radius: 4px; background: #fffef8; color: #111; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; box-shadow: 0 3px 6px rgba(0,0,0,0.18); }
+    .river-tile.latest { outline: 2px solid var(--accent); outline-offset: -1px; }
+    .hand-wrap { background: rgba(5, 25, 17, 0.82); border: 1px solid rgba(255,255,255,0.07); border-radius: 14px; padding: 8px 5px 10px; margin-bottom: 7px; min-height: 82px; }
+    .hand-title { text-align: center; font-size: 10px; color: var(--muted); margin-bottom: 7px; }
+    .hand { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; align-items: flex-end; min-height: 52px; }
+    .tile { width: var(--tile-w); height: var(--tile-h); border: 0; border-radius: 6px; background: linear-gradient(145deg, #fffef8, #dddccf); color: #111; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 900; cursor: pointer; user-select: none; transition: transform 0.12s ease, box-shadow 0.12s ease; line-height: 1; box-shadow: 0 4px 0 #bdbdae, 0 7px 11px rgba(0,0,0,0.25); }
+    .tile.selected { transform: translateY(-9px); box-shadow: 0 4px 0 #d8b044, 0 10px 17px rgba(0,0,0,0.32), 0 0 0 2px var(--accent); }
+    .tile.man { color: #c92c2c; }
+    .tile.pin { color: #2474c5; }
+    .tile.sou { color: #278d52; }
+    .tile.jihai { color: #20251f; }
+    .msg { min-height: 24px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 12px; color: var(--accent); margin: 1px 0 5px; }
+    .actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 7px; }
+    .btn { min-height: 40px; padding: 8px 5px; font-size: 12px; border: 1px solid rgba(255,255,255,0.08); border-radius: 9px; background: linear-gradient(180deg, #f3cf70, #dda93e); color: #183426; font-weight: 900; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.18); }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.32; cursor: not-allowed; box-shadow: none; }
+    .btn.secondary { background: rgba(58, 82, 67, 0.96); color: var(--text); }
+    .result { background: rgba(5, 20, 13, 0.96); border: 1px solid var(--accent); border-radius: 12px; padding: 10px; margin-bottom: 7px; font-size: 12px; display: none; }
+    .result.show { display: block; }
+    .result h3 { margin: 0 0 6px; font-size: 14px; color: var(--accent); }
+    .result ul { margin: 4px 0 0 18px; padding: 0; }
+    @media (max-height: 720px) {
+      .topbar { min-height: 40px; }
+      .hand-wrap { min-height: 72px; }
+      .hand { min-height: 48px; }
+    }
+    @media (max-width: 370px) {
+      :root { --tile-w: 34px; --tile-h: 48px; }
+      .tile { font-size: 15px; }
+      .btn { font-size: 11px; }
+    }
+    .app { width: min(100%, 700px); }
+    .players { gap: 8px; }
+    .pname { font-size: 12px; }
+    .tile:disabled { cursor: default; }
+    .tile.drawn { margin-inline-start: 5px; }
+    .rules { color: var(--muted); font-size: 11px; margin: 6px 0; text-align: center; }
   </style>
 </head>
 <body>
   <main class="app">
-    <header class="topbar">
-      <div class="brand">
-        <span class="mark" aria-hidden="true">将</span>
-        <div><div class="eyebrow">JAPANESE CHESS</div><h1>本将棋</h1></div>
-      </div>
-      <button class="button" id="newGameTop" type="button">新しい対局</button>
-    </header>
-    <section class="layout" aria-label="CPU対戦本将棋">
-      <div class="game-panel">
-        <div class="turnbar">
-          <div>
-            <div class="turn-label" id="turnLabel">先手・あなた</div>
-            <div class="message" id="message" aria-live="polite">動かす駒を選んでください。</div>
-          </div>
-          <div class="turn-indicator"><span class="side-mark" id="turnMark">歩</span><span id="turnName">あなた</span></div>
-        </div>
-        <div class="hands" id="cpuHand" aria-label="後手の持ち駒"></div>
-        <div class="file-labels" aria-hidden="true"><span>９</span><span>８</span><span>７</span><span>６</span><span>５</span><span>４</span><span>３</span><span>２</span><span>１</span></div>
-        <div class="board-frame"><div class="board" id="board" role="grid" aria-label="本将棋の盤面"></div></div>
-        <div class="promotion-choice" id="promotionChoice" hidden>
-          <span>成りますか？</span>
-          <button class="button primary" id="promoteYes" type="button">成る</button>
-          <button class="button" id="promoteNo" type="button">成らない</button>
-        </div>
-        <div class="hands" id="humanHand" aria-label="先手の持ち駒"></div>
-        <div class="score-row" aria-label="対局者">
-          <div class="player active" id="humanCard"><span class="side-mark">歩</span><span class="player-name">先手・あなた</span></div>
-          <div class="score-divider">VS</div>
-          <div class="player cpu" id="cpuCard"><span class="side-mark cpu">王</span><span class="player-name">後手・CPU</span></div>
-        </div>
-        <div class="result" id="result" aria-live="polite"></div>
-      </div>
-      <aside class="side" aria-label="対局情報">
-        <div class="side-card">
-          <div class="card-label">遊び方</div>
-          <div class="hint">駒を選ぶと動けるマスが光ります。相手の駒を取ると持ち駒になり、自分の番に盤へ打てます。駒は敵陣（相手側3段）で成れます。王手を防げないと負けです。</div>
-          <div class="hint">歩・香は最奥段、桂は奥から2段目まで進むと必ず成ります。同じ筋に未成の歩を2枚置く（二歩）ことはできません。</div>
-        </div>
-        <div class="side-card">
-          <div class="card-label">駒の動き</div>
-          <div class="hint">王：周囲1マス<br>飛：タテ・ヨコ／角：ナナメ<br>金：前3・横2・後ろ1<br>銀：前3・後ろナナメ<br>桂：前に2＋横1／香：前へ直進<br>歩：前へ1マス</div>
-        </div>
-        <div class="side-card">
-          <div class="card-label">新しい対局</div>
-          <button class="button primary new-game" id="newGame" type="button">もう一度遊ぶ</button>
-        </div>
-      </aside>
-    </section>
-    <footer>先手はあなた、後手はCPUです。王手と詰みのある本将棋を楽しもう。</footer>
+  <header class="topbar">
+    <h1>4人麻雀</h1>
+    <div class="round-chip" id="roundChip">東1局</div>
+  </header>
+  <section class="table">
+  <div class="info-bar">
+    <span>CPU 3人対戦</span>
+    <span><span class="label">残り:</span> <span id="remainCount">0</span></span>
+    <span class="dora-box"><span class="label">ドラ表示牌</span> <span id="doraDisplay" class="mini-tile">?</span></span>
+  </div>
+
+  <div class="players" id="playersBox"></div>
+
+  <div class="hand-wrap">
+    <div class="hand-title">あなたの手牌（1タップで選択→もう1タップで打牌）</div>
+    <div class="hand" id="hand"></div>
+  </div>
+
+  <div class="msg" id="message" role="status">「配牌」を押して開始</div>
+
+  <div class="actions">
+    <button class="btn" id="btnDeal">配牌</button>
+    <button class="btn" id="btnDraw" disabled>ツモ</button>
+    <button class="btn" id="btnRiichi" disabled>リーチ</button>
+    <button class="btn" id="btnTsumo" disabled>ツモ和了</button>
+    <button class="btn secondary" id="btnRon" disabled>ロン</button>
+    <button class="btn secondary" id="btnPass" disabled>見送り</button>
+  </div>
+
+  <div class="result" id="resultBox" role="status">
+    <h3 id="resultTitle">結果</h3>
+    <div id="resultDetail"></div>
+  </div>
+
+  <p class="rules">東1局の簡易対局。鳴きなし・簡易点数。</p>
+  </section>
   </main>
-  <script type="module">
-    import { HUMAN, CPU, HAND_TYPES, createInitialState, legalMoves, applyMove, getWinner, isDrawByRepetition, isInCheck, chooseCpuMove } from './game.js';
 
-    const PIECES = {
-      king: { name: '王', promoted: '王' },
-      rook: { name: '飛', promoted: '龍' },
-      bishop: { name: '角', promoted: '馬' },
-      gold: { name: '金', promoted: '金' },
-      silver: { name: '銀', promoted: '全' },
-      knight: { name: '桂', promoted: '圭' },
-      lance: { name: '香', promoted: '杏' },
-      pawn: { name: '歩', promoted: 'と' }
-    };
-    const boardElement = document.querySelector('#board');
-    const messageElement = document.querySelector('#message');
-    const resultElement = document.querySelector('#result');
-    const promotionChoice = document.querySelector('#promotionChoice');
-    const humanCard = document.querySelector('#humanCard');
-    const cpuCard = document.querySelector('#cpuCard');
-    const humanHandElement = document.querySelector('#humanHand');
-    const cpuHandElement = document.querySelector('#cpuHand');
-    let state;
-    let selected = null;
-    let pendingPromotion = null;
-    let cpuWorker = null;
-    let gameOver = false;
-
-    function movesFromSelection() {
-      if (!selected || state.turn !== HUMAN || gameOver) return [];
-      return legalMoves(state, HUMAN).filter(move =>
-        selected.from === move.from && selected.drop === move.drop
-      );
-    }
-
-    function drawHand(element, side) {
-      element.replaceChildren();
-      const label = document.createElement('span');
-      label.className = 'hands-label';
-      label.textContent = side === CPU ? '後手の持ち駒' : '先手の持ち駒';
-      element.appendChild(label);
-      const pieces = document.createElement('div');
-      pieces.className = 'hand';
-      for (const type of HAND_TYPES) {
-        const count = state.hands[side][type];
-        if (side === CPU && count === 0) continue;
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = `hand-piece${side === CPU ? ' cpu' : ''}${selected?.drop === type && side === HUMAN ? ' selected' : ''}`;
-        button.disabled = side !== HUMAN || state.turn !== HUMAN || gameOver || count === 0;
-        button.setAttribute('aria-label', `${PIECES[type].name}${count}枚${side === HUMAN ? 'を打つ' : ''}`);
-        button.innerHTML = `${PIECES[type].name}<span class="hand-count">${count}</span>`;
-        if (side === HUMAN && count > 0) {
-          button.addEventListener('click', () => {
-            pendingPromotion = null;
-            selected = selected?.drop === type ? null : { from: null, drop: type };
-            render();
-          });
-        }
-        pieces.appendChild(button);
-      }
-      element.appendChild(pieces);
-    }
-
-    function render() {
-      const destinations = new Map(movesFromSelection().map(move => [move.to, true]));
-      boardElement.replaceChildren();
-      state.board.forEach((currentPiece, square) => {
-        const row = Math.floor(square / 9);
-        const col = square % 9;
-        const cell = document.createElement('button');
-        cell.type = 'button';
-        cell.className = `cell${destinations.has(square) ? ' legal' : ''}${selected?.from === square ? ' selected' : ''}`;
-        cell.setAttribute('role', 'gridcell');
-        const pieceName = currentPiece ? PIECES[currentPiece.type][currentPiece.promoted ? 'promoted' : 'name'] : '空き';
-        cell.setAttribute('aria-label', `${9 - col}筋${row + 1}段 ${currentPiece ? (currentPiece.side === HUMAN ? '先手の' : '後手の') + pieceName : pieceName}${destinations.has(square) ? '、移動先' : ''}`);
-        cell.disabled = gameOver || state.turn !== HUMAN ||
-          (!destinations.has(square) && currentPiece?.side !== HUMAN);
-        if (currentPiece) {
-          const token = document.createElement('span');
-          token.className = `piece${currentPiece.side === CPU ? ' cpu' : ''}${currentPiece.promoted ? ' promoted' : ''}`;
-          token.setAttribute('aria-hidden', 'true');
-          token.textContent = PIECES[currentPiece.type][currentPiece.promoted ? 'promoted' : 'name'];
-          cell.appendChild(token);
-        }
-        cell.addEventListener('click', () => clickCell(square));
-        boardElement.appendChild(cell);
-      });
-
-      drawHand(cpuHandElement, CPU);
-      drawHand(humanHandElement, HUMAN);
-      promotionChoice.hidden = !pendingPromotion;
-      const humanTurn = state.turn === HUMAN && !gameOver;
-      humanCard.classList.toggle('active', humanTurn);
-      cpuCard.classList.toggle('active', state.turn === CPU && !gameOver);
-      document.querySelector('#turnLabel').textContent = humanTurn ? '先手・あなた' : gameOver ? '対局終了' : '後手・CPU';
-      document.querySelector('#turnName').textContent = gameOver ? '終了' : humanTurn ? 'あなた' : 'CPU';
-      document.querySelector('#turnMark').textContent = humanTurn ? '歩' : '王';
-      document.querySelector('#turnMark').classList.toggle('cpu', !humanTurn);
-    }
-
-    function finishIfNeeded() {
-      if (isDrawByRepetition(state)) {
-        gameOver = true;
-        selected = null;
-        pendingPromotion = null;
-        resultElement.textContent = '千日手です。引き分け！';
-        resultElement.classList.add('show');
-        messageElement.textContent = '同じ局面が4回現れました。';
-        render();
-        return true;
-      }
-      const winner = getWinner(state);
-      if (winner !== null) {
-        gameOver = true;
-        selected = null;
-        pendingPromotion = null;
-        resultElement.textContent = winner === HUMAN ? 'あなたの勝ち！ おめでとうございます。' : 'CPUの勝ち！ また挑戦してください。';
-        resultElement.classList.add('show');
-        messageElement.textContent = '対局終了';
-        render();
-        return true;
-      }
-      return false;
-    }
-
-    function scheduleCpu() {
-      messageElement.textContent = 'CPUが考えています…';
-      render();
-      const worker = new Worker('./cpu.js', { type: 'module' });
-      cpuWorker = worker;
-      function playCpuMove(move) {
-        if (cpuWorker !== worker) return;
-        worker.terminate();
-        cpuWorker = null;
-        state = applyMove(state, move);
-        if (!finishIfNeeded()) {
-          messageElement.textContent = isInCheck(state, HUMAN) ? '王手です。王手を防いでください。' : 'あなたの番です。';
-          render();
-        }
-      }
-      worker.addEventListener('message', event => playCpuMove(event.data), { once: true });
-      worker.addEventListener('error', event => {
-        event.preventDefault();
-        if (cpuWorker === worker) playCpuMove(chooseCpuMove(state, 1));
-      }, { once: true });
-      worker.postMessage(state);
-    }
-
-    function play(move) {
-      state = applyMove(state, move);
-      selected = null;
-      pendingPromotion = null;
-      resultElement.classList.remove('show');
-      if (finishIfNeeded()) return;
-      scheduleCpu();
-    }
-
-    function clickCell(square) {
-      if (state.turn !== HUMAN || gameOver || pendingPromotion) return;
-      const candidates = movesFromSelection().filter(move => move.to === square);
-      if (candidates.length > 1) {
-        pendingPromotion = { from: candidates[0].from, to: square };
-        render();
-        return;
-      }
-      if (candidates.length === 1) {
-        play(candidates[0]);
-        return;
-      }
-      const currentPiece = state.board[square];
-      if (currentPiece?.side === HUMAN) {
-        selected = selected?.from === square ? null : { from: square };
-      } else {
-        selected = null;
-      }
-      render();
-    }
-
-    function choosePromotion(promote) {
-      const move = movesFromSelection().find(candidate =>
-        candidate.from === pendingPromotion.from && candidate.to === pendingPromotion.to && candidate.promote === promote
-      );
-      if (move) play(move);
-    }
-
-    function newGame() {
-      cpuWorker?.terminate();
-      cpuWorker = null;
-      state = createInitialState();
-      selected = null;
-      pendingPromotion = null;
-      gameOver = false;
-      resultElement.classList.remove('show');
-      messageElement.textContent = '動かす駒を選んでください。';
-      render();
-    }
-
-    document.querySelector('#promoteYes').addEventListener('click', () => choosePromotion(true));
-    document.querySelector('#promoteNo').addEventListener('click', () => choosePromotion(false));
-    document.querySelector('#newGame').addEventListener('click', newGame);
-    document.querySelector('#newGameTop').addEventListener('click', newGame);
-    newGame();
-  </script>
+  <script type="module" src="./mahjong.js"></script>
 </body>
 </html>
