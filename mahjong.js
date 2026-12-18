@@ -1,295 +1,236 @@
-const tileTypes = Array.from({ length: 34 }, (_, tile) => tile);
-const players = ['あなた（東）', 'CPU（南）', 'CPU（西）', 'CPU（北）'];
-const labels = ['萬', '筒', '索'];
-const colors = ['man', 'pin', 'sou', 'jihai'];
-const label = tile => tile < 27 ? `${tile % 9 + 1}${labels[Math.floor(tile / 9)]}` : '東南西北白發中'[tile - 27];
-const countTiles = hand => {
-  const counts = Array(34).fill(0);
-  for (const tile of hand) counts[tile]++;
-  return counts;
-};
+import { AI, M } from './engine.js';
 
-function removeSets(counts) {
-  const tile = counts.findIndex(count => count);
-  if (tile < 0) return true;
-  if (counts[tile] >= 3) {
-    counts[tile] -= 3;
-    const complete = removeSets(counts);
-    counts[tile] += 3;
-    if (complete) return true;
-  }
-  if (tile >= 27 || tile % 9 >= 7 || !counts[tile + 1] || !counts[tile + 2]) return false;
-  const rest = counts.slice();
-  for (let i = tile; i < tile + 3; i++) rest[i]--;
-  return removeSets(rest);
+const $ = id => document.getElementById(id);
+const winds = '東南西北';
+const names = ['あなた', '楓', '凛', '蒼'];
+const patterns = ['', '5', '19', '159', '1379', '13579', '134679', '1234679', '12346789', '123456789'];
+const number = value => value.toLocaleString('ja-JP');
+const label = p => p[0] === 'z' ? ' 東南西北白發中'[p[1]] :
+  (p[1] === '0' ? '赤5' : p[1]) + {m:'萬',p:'筒',s:'索'}[p[0]];
+
+function tiles(code) {
+  return [...code.matchAll(/([mpsz])([0-9+=-]+)/g)].flatMap(([, suit, digits]) =>
+    [...digits].filter(d => /\d/.test(d)).map(d => suit + d));
 }
 
-function isWinning(hand) {
-  if (hand.length !== 14) return false;
-  const counts = countTiles(hand);
-  if (counts.filter(count => count === 2).length === 7) return true;
-  return counts.some((count, tile) => {
-    if (count < 2) return false;
-    const rest = counts.slice();
-    rest[tile] -= 2;
-    return removeSets(rest);
-  });
-}
-
-function waits(hand) {
-  const counts = countTiles(hand);
-  return tileTypes.filter(tile => counts[tile] < 4 && isWinning([...hand, tile]));
-}
-
-function nextDora(tile) {
-  if (tile < 27) return tile % 9 === 8 ? tile - 8 : tile + 1;
-  if (tile === 30) return 27;
-  return tile === 33 ? 31 : tile + 1;
-}
-
-function yakuFor(hand, player, tsumo) {
-  const counts = countTiles(hand);
-  const yaku = [];
-  if (tsumo) yaku.push(['門前清自摸和', 1]);
-  if (player === 0 && riichi) yaku.push(['リーチ', 1]);
-  if (hand.every(tile => tile < 27 && tile % 9 !== 0 && tile % 9 !== 8)) yaku.push(['タンヤオ', 1]);
-  if (counts.filter(count => count === 2).length === 7) yaku.push(['七対子', 2]);
-  if (counts.filter(count => count === 3).length === 4) yaku.push(['対々和', 2]);
-  for (const tile of [31, 32, 33]) {
-    if (counts[tile] >= 3) yaku.push([`役牌 ${label(tile)}`, 1]);
-  }
-  if (counts[27] >= 3) yaku.push(['場風 東', 1]);
-  if (counts[27 + player] >= 3) yaku.push([`自風 ${label(27 + player)}`, 1]);
-  const suits = new Set(hand.filter(tile => tile < 27).map(tile => Math.floor(tile / 9)));
-  if (suits.size === 1) yaku.push(hand.some(tile => tile >= 27) ? ['混一色', 3] : ['清一色', 6]);
-  return yaku;
-}
-
-function canRon(player, tile) {
-  if (player === 0 && passedRon) return false;
-  const waiting = waits(hands[player]);
-  return waiting.includes(tile) &&
-    !rivers[player].some(discard => waiting.includes(discard)) &&
-    yakuFor([...hands[player], tile], player, false).length > 0;
-}
-
-const element = id => document.getElementById(id);
-const buttons = Object.fromEntries(['Deal', 'Draw', 'Riichi', 'Tsumo', 'Ron', 'Pass'].map(name => [name, element(`btn${name}`)]));
-const message = text => { element('message').textContent = text; };
-const sortHand = hand => hand.sort((a, b) => a - b);
-let wall = [];
-let hands = [[], [], [], []];
-let rivers = [[], [], [], []];
-let scores = [25000, 25000, 25000, 25000];
-let indicator;
-let player = 0;
-let phase = 'idle';
-let drawn = null;
-let selected = null;
-let pendingRon;
-let riichi = false;
-let declaring = false;
-let passedRon = false;
-let latest = null;
-
-function displayedHand() {
-  return drawn === null ? hands[0] : [...hands[0], drawn];
-}
-
-function riichiDiscards(hand) {
-  return hand.map((_, index) => index).filter(index => waits(hand.filter((_, i) => i !== index)).length);
-}
-
-function render() {
-  const hand = displayedHand();
-  const legalRiichi = phase === 'discard' && !riichi && wall.length >= 4 && scores[0] >= 1000
-    ? riichiDiscards(hand) : [];
-  buttons.Deal.disabled = !['idle', 'ended'].includes(phase);
-  buttons.Deal.textContent = phase === 'ended' ? 'もう一局' : '配牌';
-  buttons.Draw.disabled = phase !== 'draw';
-  buttons.Riichi.disabled = !legalRiichi.length;
-  buttons.Riichi.textContent = declaring ? '宣言を取り消す' : 'リーチ';
-  buttons.Tsumo.disabled = phase !== 'discard' || !isWinning(hand);
-  buttons.Ron.disabled = buttons.Pass.disabled = phase !== 'ron';
-  element('remainCount').textContent = wall.length;
-  element('doraDisplay').textContent = indicator === undefined ? '–' : label(indicator);
-
-  element('playersBox').replaceChildren(...players.map((name, seat) => {
-    const box = document.createElement('section');
-    box.className = 'pbox' + (seat === player && !['idle', 'ended'].includes(phase) ? ' active' : '');
-    const title = document.createElement('div');
-    title.className = 'pname';
-    title.textContent = name + (seat === 0 && riichi ? '・リーチ' : '');
-    const score = document.createElement('div');
-    score.className = 'pscore';
-    score.textContent = `${scores[seat].toLocaleString()}点`;
-    const river = document.createElement('div');
-    river.className = 'river';
-    river.setAttribute('aria-label', name + 'の捨て牌');
-    for (const [index, tile] of rivers[seat].entries()) {
-      const discard = document.createElement('span');
-      const isLatest = latest?.seat === seat && index === rivers[seat].length - 1;
-      discard.className = 'river-tile' + (isLatest ? ' latest' : '');
-      discard.textContent = label(tile);
-      river.append(discard);
+function face(p, tag = 'span') {
+  const [suit, digit] = p;
+  const rank = Number(digit) || 5;
+  const tile = document.createElement(tag);
+  tile.className = 'tile ' + suit;
+  tile.title = label(p);
+  tile.setAttribute('aria-label', label(p));
+  if (digit === '0' || p === 'z7') tile.classList.add('red');
+  if (p === 'z6') tile.classList.add('green');
+  if (suit === 'z') tile.textContent = label(p);
+  else if (suit === 'm') tile.innerHTML = ' 一二三四五六七八九'[rank] + '<small>萬</small>';
+  else {
+    const dots = document.createElement('span');
+    dots.className = 'pips';
+    for (const position of patterns[rank]) {
+      const dot = document.createElement('i');
+      dot.style.gridArea = Math.ceil(position / 3) + ' / ' + ((position - 1) % 3 + 1);
+      if (rank === 1) dot.style.transform = 'scale(2.5)';
+      dots.append(dot);
     }
-    box.append(title, score, river);
-    return box;
-  }));
+    tile.append(dots);
+  }
+  return tile;
+}
 
-  element('hand').replaceChildren(...hand.map((tile, index) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = `tile ${colors[Math.floor(tile / 9)]}`;
-    if (index === 13) button.classList.add('drawn');
-    if (selected === index) button.classList.add('selected');
-    button.textContent = label(tile);
-    button.setAttribute('aria-pressed', String(selected === index));
-    button.disabled = phase !== 'discard' || (riichi && index !== 13) ||
-      (declaring && !legalRiichi.includes(index));
-    button.addEventListener('click', () => {
-      if (selected === index) {
-        discardHuman(index);
-        return;
-      }
-      selected = index;
-      render();
-      element('hand').children[index].focus();
+function group(list) {
+  const div = document.createElement('div');
+  div.className = 'faces';
+  div.append(...list.map(p => face(p)));
+  return div;
+}
+
+function action(text, click) {
+  const button = document.createElement('button');
+  button.textContent = text;
+  button.onclick = click;
+  $('actions').append(button);
+}
+
+class Human extends AI {
+  render() {
+    const board = this.model;
+    $('center').innerHTML = `<strong>${winds[board.zhuangfeng]}${board.jushu + 1}局</strong>
+      残り ${this.shan.paishu}枚<br>${board.changbang}本場 ・ 供託${board.lizhibang}`;
+    $('center').append(group(this.shan.baopai));
+    $('seats').replaceChildren();
+    board.player_id.forEach((id, seat) => {
+      const area = document.createElement('section');
+      area.className = 'seat';
+      area.style.setProperty('--angle', -90 * ((seat - this._menfeng + 4) % 4) + 'deg');
+      const hand = board.shoupai[seat];
+      area.innerHTML = `<div class="name ${seat === board.lunban ? 'active' : ''}">
+        <b>${winds[seat]}</b>${names[id]} ${number(board.defen[id])} ${hand.lizhi ? '立直' : ''}</div>
+        <div class="river"></div><div class="melds"></div>`;
+      const river = board.he[seat]._pai;
+      river.forEach((p, index) => {
+        const tile = face(p);
+        if (p.includes('*')) tile.classList.add('riichi');
+        if (/[+=-]/.test(p)) tile.classList.add('called');
+        if (seat === board.lunban && index === river.length - 1) tile.classList.add('last');
+        area.querySelector('.river').append(tile);
+      });
+      for (const meld of hand._fulou) area.querySelector('.melds').append(group(tiles(meld)));
+      $('seats').append(area);
     });
-    return button;
-  }));
-}
-
-function deal() {
-  wall = tileTypes.flatMap(tile => Array(4).fill(tile));
-  for (let i = wall.length - 1; i > 0; i--) {
-    const other = Math.floor(Math.random() * (i + 1));
-    [wall[i], wall[other]] = [wall[other], wall[i]];
+    $('actions').replaceChildren();
+    $('status').textContent = '対局中';
+    this.drawHand([]);
   }
-  [indicator] = wall.splice(0, 14);
-  hands = players.map(() => sortHand(wall.splice(0, 13)));
-  rivers = players.map(() => []);
-  scores = players.map(() => 25000);
-  drawn = selected = pendingRon = latest = null;
-  riichi = declaring = passedRon = false;
-  element('resultBox').classList.remove('show');
-  nextTurn(0);
-}
 
-function end(title, detail = '') {
-  phase = 'ended';
-  element('resultTitle').textContent = title;
-  element('resultDetail').textContent = detail;
-  element('resultBox').classList.add('show');
-  message('「もう一局」で新しい対局を開始できます。');
-  render();
-}
-
-function win(winner, hand, from = null) {
-  const yaku = yakuFor(hand, winner, from === null);
-  const dora = hand.filter(tile => tile === nextDora(indicator)).length;
-  const han = yaku.reduce((total, [, value]) => total + value, dora);
-  const payment = han * 1000;
-  const payers = from === null ? players.map((_, seat) => seat).filter(seat => seat !== winner) : [from];
-  for (const payer of payers) scores[payer] -= payment;
-  const points = payment * payers.length + (riichi ? 1000 : 0);
-  scores[winner] += points;
-  end(`${players[winner]}の${from === null ? 'ツモ' : 'ロン'}`,
-    `${points.toLocaleString()}点（簡易計算）｜ ${yaku.map(([name, value]) => `${name} ${value}翻`).join('、')} ｜ ドラ ${dora}枚`);
-}
-
-function nextTurn(seat) {
-  if (!wall.length) {
-    end('流局', '山の牌がなくなりました。');
-    return;
+  drawHand(legal, declare = false) {
+    const list = tiles(this.shoupai.toString().split(',')[0]);
+    const hand = $('hand');
+    hand.replaceChildren();
+    list.forEach((p, i) => {
+      const button = face(p, 'button');
+      const drawn = i === list.length - 1 && this.shoupai._zimo?.length === 2;
+      const discard = p + (drawn ? '_' : '');
+      if (drawn) button.classList.add('drawn');
+      button.disabled = !legal.includes(discard);
+      if (button.disabled && legal.length) button.classList.add('illegal');
+      button.onclick = () => {
+        if (button.classList.contains('chosen')) {
+          this.reply({dapai: discard + (declare ? '*' : '')});
+          return;
+        }
+        hand.querySelector('.chosen')?.classList.remove('chosen');
+        button.classList.add('chosen');
+        const after = this.shoupai.clone().dapai(discard);
+        const distance = M.Util.xiangting(after);
+        const improving = M.Util.tingpai(after).map(label).join(' ');
+        $('status').textContent = `${label(p)}を切る ・ ${distance ? distance + '向聴' : '聴牌'}　${distance ? '有効牌' : '待ち'} ${improving}`;
+      };
+      hand.append(button);
+    });
   }
-  player = seat;
-  phase = seat === 0 ? 'draw' : 'cpu';
-  message(seat === 0 ? 'あなたの番です。「ツモ」を押してください。' : `${players[seat]}が打牌中…`);
-  render();
-  if (seat !== 0) window.setTimeout(() => cpuTurn(seat), 350);
-}
 
-function afterDiscard(seat, tile, skipHuman = false) {
-  for (let offset = 1; offset < players.length; offset++) {
-    const claimant = (seat + offset) % players.length;
-    if ((claimant === 0 && skipHuman) || !canRon(claimant, tile)) continue;
-    if (claimant !== 0) {
-      win(claimant, [...hands[claimant], tile], seat);
-      return;
+  reply(choice) {
+    $('actions').replaceChildren();
+    $('status').textContent = '対局中';
+    for (const button of $('hand').children) button.disabled = true;
+    this._callback(choice);
+  }
+
+  discard(canDraw, rinshan = false) {
+    const hand = this.shoupai;
+    const legal = this.get_dapai(hand);
+    const ready = canDraw && this.allow_lizhi(hand);
+    const choose = declare => {
+      $('actions').replaceChildren();
+      $('status').textContent = declare ? 'リーチする打牌を選択' : '牌を選び、もう一度押して打牌';
+      this.drawHand(declare ? ready : legal, declare);
+      if (declare) return action('取り消す', () => choose(false));
+      if (!canDraw) return;
+      if (this.select_hule(null, rinshan)) action('ツモ和了', () => this.reply({hule:'-'}));
+      if (ready) action('リーチ', () => choose(true));
+      for (const m of this.get_gang_mianzi(hand) || []) {
+        action('カン ' + label(tiles(m)[0]), () => this.reply({gang:m}));
+      }
+      if (this.select_pingju()) action('九種九牌', () => this.reply({daopai:'-'}));
+    };
+    choose(false);
+    if (hand.lizhi && !$('actions').children.length) this.reply({dapai:legal[0]});
+  }
+
+  action_qipai() {
+    this.render();
+    this._callback();
+  }
+
+  action_zimo(data, rinshan) {
+    this.render();
+    if (data.l === this._menfeng) this.discard(true, rinshan);
+    else this._callback();
+  }
+
+  action_fulou(data) {
+    this.render();
+    if (data.l === this._menfeng && tiles(data.m).length === 3) this.discard(false);
+    else this._callback();
+  }
+
+  action_gang(data) { this.respond(data, true); }
+  action_dapai(data) { this.respond(data, false); }
+
+  respond(data, kan) {
+    this.render();
+    if (data.l === this._menfeng) return this._callback();
+    if (this.select_hule(data, kan)) action('ロン', () => this.reply({hule:'-'}));
+    if (!kan) {
+      const p = data.p.slice(0, 2) + ['','+','=','-'][(data.l - this._menfeng + 4) % 4];
+      const options = [
+        ['ポン', this.get_peng_mianzi(this.shoupai, p)],
+        ['チー', this.get_chi_mianzi(this.shoupai, p)],
+        ['カン', this.get_gang_mianzi(this.shoupai, p)]
+      ];
+      for (const [name, melds] of options) {
+        for (const m of melds || []) {
+          action(name + ' ' + tiles(m).map(label).join(''), () => this.reply({fulou:m}));
+        }
+      }
     }
-    pendingRon = { seat, tile };
-    player = 0;
-    phase = 'ron';
-    message(`${players[seat]}の${label(tile)}でロンできます。`);
-    render();
-    return;
+    if (!$('actions').children.length) return this._callback();
+    $('status').textContent = names[this.model.player_id[data.l]] + 'の' + label(data.p || tiles(data.m).at(-1));
+    action('見送り', () => this.reply());
   }
-  nextTurn((seat + 1) % players.length);
-}
 
-function drop(seat, tile) {
-  rivers[seat].push(tile);
-  latest = { seat };
-  afterDiscard(seat, tile);
-}
-
-function discardHuman(index) {
-  const hand = displayedHand().slice();
-  const [tile] = hand.splice(index, 1);
-  hands[0] = sortHand(hand);
-  drawn = selected = null;
-  if (declaring) {
-    scores[0] -= 1000;
-    riichi = true;
-    declaring = false;
+  result(title, description, changes, hand) {
+    const details = $('details');
+    details.innerHTML = `<h2>${title}</h2><p>${description}</p>`;
+    if (hand) details.append(group(tiles(hand)));
+    changes.forEach((value, seat) => {
+      const line = document.createElement('p');
+      line.textContent = names[this.model.player_id[seat]] + '　' + (value > 0 ? '+' : '') + number(value);
+      details.append(line);
+    });
+    $('next').textContent = '続ける';
+    $('next').onclick = () => {
+      $('result').close();
+      this._callback();
+    };
+    $('result').showModal();
   }
-  drop(0, tile);
-}
 
-function cpuTurn(seat) {
-  const hand = [...hands[seat], wall.pop()];
-  if (isWinning(hand)) {
-    win(seat, hand);
-    return;
+  action_hule(data) {
+    const name = names[this.model.player_id[data.l]];
+    const yaku = data.hupai.map(y => y.name).join(' ・ ');
+    const score = data.damanguan ? '役満' : `${data.fu || ''}${data.fu ? '符' : ''}${data.fanshu}翻`;
+    this.result(name + (data.baojia == null ? 'のツモ' : 'のロン'),
+      `${yaku}<br>${score}　${number(data.defen)}点`, data.fenpei, data.shoupai);
   }
-  const counts = countTiles(hand);
-  const value = tile => {
-    const paired = counts[tile] - 1;
-    if (tile >= 27) return paired * 4;
-    const rank = tile % 9;
-    const near = [-2, -1, 1, 2].reduce((sum, offset) =>
-      sum + (rank + offset >= 0 && rank + offset < 9 ? counts[tile + offset] * (3 - Math.abs(offset)) : 0), 0);
-    return paired * 4 + near + (rank > 0 && rank < 8 ? 1 : 0);
-  };
-  const discard = riichiDiscards(hand)[0] ?? hand.reduce((worst, tile, index) =>
-    value(tile) < value(hand[worst]) ? index : worst, 0);
-  const [tile] = hand.splice(discard, 1);
-  hands[seat] = sortHand(hand);
-  drop(seat, tile);
+
+  action_pingju(data) { this.result(data.name, '流局', data.fenpei); }
+
+  action_jieju(data) {
+    $('details').innerHTML = '<h2>最終順位</h2>' + [1,2,3,4].map(rank => {
+      const id = data.rank.indexOf(rank);
+      return `<p>${rank}位　${names[id]}　${number(data.defen[id])}点</p>`;
+    }).join('');
+    $('next').textContent = 'もう一度遊ぶ';
+    $('next').onclick = () => location.reload();
+    $('result').showModal();
+    this._callback();
+  }
 }
 
-buttons.Deal.addEventListener('click', deal);
-buttons.Draw.addEventListener('click', () => {
-  drawn = wall.pop();
-  if (!riichi) passedRon = false;
-  phase = 'discard';
-  message('捨てる牌を選び、もう一度押して確定してください。');
-  render();
-});
-buttons.Riichi.addEventListener('click', () => {
-  declaring = !declaring;
-  selected = null;
-  message(declaring ? 'リーチする捨て牌を選んでください。' : '捨てる牌を選んでください。');
-  render();
-});
-buttons.Tsumo.addEventListener('click', () => win(0, displayedHand()));
-buttons.Ron.addEventListener('click', () => win(0, [...hands[0], pendingRon.tile], pendingRon.seat));
-buttons.Pass.addEventListener('click', () => {
-  const { seat, tile } = pendingRon;
-  pendingRon = null;
-  passedRon = true;
-  afterDiscard(seat, tile, true);
-});
-
-render();
+const length = localStorage.getItem('rounds') || '1';
+$('length').value = length;
+$('speed').value = localStorage.getItem('speed') || '1';
+$('mode').textContent = $('length').selectedOptions[0].text;
+$('settings').onclick = () => $('options').showModal();
+$('back').onclick = () => $('options').close();
+$('start').onclick = () => {
+  localStorage.setItem('rounds', $('length').value);
+  localStorage.setItem('speed', $('speed').value);
+  location.reload();
+};
+$('result').oncancel = event => event.preventDefault();
+const game = new M.Game([new Human(), new AI(), new AI(), new AI()], null, M.rule({'場数': Number(length)}));
+game.speed = Number($('speed').value);
+game.kaiju(0);
