@@ -6,7 +6,7 @@ button:focus-visible{outline:3px solid #fb7020;outline-offset:1px}
 button:active{translate:0 2px}
 button:disabled{cursor:default;opacity:.55}
 main{max-width:740px;margin:auto;background:#26213e;min-height:100dvh;box-shadow:0 0 60px #0b0b23}
-header,.heading,.row,.line,#predict,#stats,.identity,.role,.profile,#monster{display:flex;align-items:center}
+header,.heading,.row,.line,#predict,#stats,.identity,.role,.profile,#product{display:flex;align-items:center}
 header{padding:12px 16px;gap:10px;background:#292242;border-bottom:2px solid #16132e}
 h1,h2,p{margin:0}
 h1{font-size:23px;line-height:1.2;letter-spacing:1px;text-shadow:0 3px #110d26;color:var(--gold)}
@@ -25,13 +25,13 @@ canvas{image-rendering:pixelated;display:block}
 .neg{color:#ff958c!important}
 .pos{color:var(--mint)!important}
 #world{width:100%;background:#61579c}
-#monster{width:100%;text-align:left;color:white;gap:12px;background:linear-gradient(#433762,#322a50);border-block:2px solid #17132c;padding:9px 17px}
-#monster>div{flex:1}
+#product{width:100%;text-align:left;color:white;gap:12px;background:linear-gradient(#433762,#322a50);border-block:2px solid #17132c;padding:9px 17px}
+#product>div{flex:1}
 .line{justify-content:space-between;gap:6px}
 .track{height:10px;border:2px solid #1a142b;border-radius:4px;background:#201a35;margin-top:5px;overflow:hidden}
 .track i{display:block;height:100%;background:#ff686e;border-top:2px solid #ffaf89;transition:width .24s}
-#monster em{color:var(--gold);font-size:12px;font-style:normal}
-#monster strong{font-size:12px}
+#product em{color:var(--gold);font-size:12px;font-style:normal}
+#product strong{font-size:12px}
 #office{padding:12px 14px 14px;background:#f5dfb7;color:var(--ink);border-top:3px solid #fff2ce}
 .heading{justify-content:space-between;margin-bottom:9px}
 h2{font-size:17px}
@@ -86,7 +86,7 @@ hr{border:0;border-top:1px solid #61537f}
  #stats{padding:6px 0}
  #stats .icon{width:17px;height:17px}
  #office{padding:8px}
- #monster{padding:7px 10px;gap:8px;font-size:13px}
+ #product{padding:7px 10px;gap:8px;font-size:13px}
  .heading{margin-bottom:7px}
  .identity{gap:5px;font-size:13px}
  .face{width:40px;height:40px}
@@ -101,7 +101,7 @@ hr{border:0;border-top:1px solid #61537f}
  .role{font-size:10px;width:20%}
  .role[aria-pressed=true]:before{right:1px}
  #crest{display:none}
- #monster{font-size:12px}
+ #product{font-size:12px}
 }
 #tip{display:flex;align-items:center;gap:7px;margin:11px 2px 0;font-size:12px;color:#704531}
 #tip .icon{width:18px;height:18px}
@@ -122,9 +122,9 @@ main,header,footer{background:#172743}
 header{border-color:#101b31}
 h1{font-size:22px;color:#fff;letter-spacing:.5px}
 #stats{background:#0e1d36}
-#monster{background:#223759;border-color:#16213c}
-#monster .line{flex-wrap:wrap}
-#monster .line span{font-size:13px}
+#product{background:#223759;border-color:#16213c}
+#product .line{flex-wrap:wrap}
+#product .line span{font-size:13px}
 #office{background:#dbe7f6;border-top-color:#fff;padding-top:8px}
 #outlook{background:#f5faff;border:1px solid #a4b9d7;border-left:4px solid #3966b3;border-radius:6px;padding:6px 9px;margin-bottom:7px;font-size:12px}
 #outlook .line+.line{margin-top:3px;color:#455879}
@@ -165,7 +165,7 @@ dialog{background:#1b3051;border-color:#7caad3}
 }
 @media(max-width:359px){
  .role span{font-size:9px}
- #monster .line span{font-size:11px}
+ #product .line span{font-size:11px}
  #stats button{font-size:12px}
  #outlook{font-size:11px}
 }
@@ -192,3 +192,18 @@ dialog{background:#1b3051;border-color:#7caad3}
  .face{width:31px;height:31px}
  .early .role{width:28%}
 }
+#timeline{margin-left:auto;margin-right:9px;color:#284e87;border-bottom:1px solid #557f9d;padding:4px 6px}
+#product .track i{background:#65deb1;border-color:#c4ffe5}
+#outlook button{padding:4px 0;color:#415e87;display:block;text-align:left;width:100%}
+h1 small{font-size:11px;color:#fada93;letter-spacing:.5px}
+.motto{color:var(--gold);letter-spacing:1px}
+article{border-left:2px solid #77e8c9;padding:4px 0 4px 12px;margin:12px 0;color:var(--mint);font-size:12px}
+.voice small{font-size:13px;color:#eff6ff;font-weight:500}
+.voice{align-items:flex-start}
+#product{font-size:13px}
+dialog h3{font-size:15px;color:#83edd4}
+#sheet .profile.voice{background:#152944;padding:10px;border-radius:8px}
+#sheet .profile.voice .face{height:40px;width:40px}
+@media(max-width:375px){h1 small{font-size:9px}#product .line{font-size:11px}}
+article .pop{animation:none}
+.entry .track i{background:#47cab3;border-top-color:#93f5d7}
