@@ -1,43 +1,31 @@
 <!doctype html>
 <html lang="ja">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#061422">
-  <link rel="icon" href="data:,">
-  <title>深海航路 ｜ DEEP ECHO</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>すいか日和 ｜ 夏の冒険RPG</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <h1>深海航路 <small>DEEP ECHO</small></h1>
-  <button id="deck">デッキ</button>
-  <button id="guide">遊び方</button>
-  <button id="new">再出航</button>
-</header>
+<header><h1>すいか日和</h1><button id="guide">遊び方</button><button id="reset">最初から</button></header>
 <main>
-  <div class="nav"><strong id="depth"></strong><div id="path"></div><b id="gold"></b></div>
-  <section id="sea">
-    <canvas id="ocean" width="400" height="132" aria-label="深海をゆく探査艇と海の生き物"></canvas>
-    <div id="pilot" class="meter"></div>
-    <div id="enemy" class="meter"></div>
-    <div id="plan"></div>
+  <div class="info"><strong id="place"></strong><span id="goal"></span></div>
+  <canvas width="400" height="240" aria-label="冒険マップ。移動先、人物、宝箱、敵をタップ"></canvas>
+  <div class="dialogue" role="status"><b id="speaker"></b><span id="message"></span></div>
+  <section id="world">
+    <div id="stats"></div>
+    <div class="tools"><button id="item">桃を食べる</button><button id="act">調べる</button></div>
   </section>
-  <section id="battle">
-    <div class="controls">
-      <b id="turn"></b><strong id="energy"></strong>
-      <div id="pulse"></div>
-      <button id="end" class="primary">ターン終了 ▸</button>
-    </div>
-    <div id="message" role="status"></div>
-    <div id="hand" class="cards"></div>
-    <div class="piles"><button id="draw"></button><span id="buffs"></span><button id="discard"></button></div>
+  <section id="combat" hidden>
+    <button data-move="slash">斬りこみ<small></small></button>
+    <button data-move="wave">水龍波<small></small></button>
+    <button data-move="guard">見切り<small>防御・MP＋5</small></button>
+    <button data-move="fruit">白桃<small></small></button>
   </section>
-  <section id="choices" hidden></section>
-  <div id="mods"></div>
-  <p id="error" role="alert"></p>
+  <footer id="hint"></footer>
 </main>
-<dialog><h2></h2><div id="body"></div><form method="dialog"><button>閉じる</button></form></dialog>
-<script type="module" src="./ui.js"></script>
+<dialog><h2></h2><p></p><form method="dialog"><button id="close">戻る</button><button id="confirm" value="yes">やり直す</button></form></dialog>
+<script type="module" src="./game.js"></script>
 </body>
 </html>
