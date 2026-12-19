@@ -178,3 +178,17 @@ dialog{background:#1b3051;border-color:#7caad3}
  #go{padding:7px}
  #arrival{max-height:90px}
 }
+.early .role{width:29%}
+.identity{font-size:13px}
+.identity div{white-space:nowrap}
+@media(max-width:420px){
+ .identity{font-size:11px}
+ .row{gap:3px}
+ .role{width:20%}
+ .face{width:36px;height:36px}
+}
+@media(max-width:359px){
+ .identity{font-size:10px;gap:2px}
+ .face{width:31px;height:31px}
+ .early .role{width:28%}
+}
