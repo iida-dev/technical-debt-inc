@@ -137,7 +137,7 @@ function monster(m,x,y,t,hp,pulse=0){
  c.save()
  c.translate(Math.round(x),Math.round(y))
  const id=m.id,n=stage(m,hp)
- const zoom=([.72,.98,1.22,1.52][n]+.11*Math.min(1,hp/m.max)+pulse)*(id===0?1.14:1)
+ const zoom=([.53,.96,1.22,1.52][n]+.11*Math.min(1,hp/m.max)+pulse)*(id===0?1.14:1)
  c.scale(zoom,zoom)
  const bob=Math.round(Math.sin(t*3)*2)
  disk(0,0,32,5,'#243754')
@@ -232,8 +232,8 @@ export function draw(canvas,s,t,battle){
  c=canvas.getContext('2d')
  const r=battle?.result
  const elapsed=t-(battle?.time||0)
- const intro=r?.growth?1.36:.48
- const evolution=r?.evolutions.length ? .86 : 0
+ const intro=r?.birth?1.6:r?.monster&&r.growth?1.25:.66
+ const evolution=r?.evolves ? .86 : 0
  const time=elapsed-intro-evolution
  const step=.61
  const index=Math.floor(time/step),progress=time/step-index
@@ -243,10 +243,9 @@ export function draw(canvas,s,t,battle){
  const sale=time-(r?.hits.length||0)*step-.32
  const closing=sale-1.05
  const alert=r&&elapsed>=intro&&time<0
- const id=r?r.target:s.target
- const m=s.beasts[id]
- const hp=!r?m?.hp:count?r.hits[count-1].hp:elapsed<intro?r.start:r.before
- const growth=r&&elapsed<intro&&r.growth
+ const m=r?r.monster:s.monster
+ const hp=!m?0:!r?m.hp:count?r.hits[count-1].hp:elapsed<intro?(r.birth?0:r.start):r.before
+ const growth=r&&elapsed<intro&&r.growth&&m&&!r.birth
  c.save()
  c.drawImage(scenery,0,0)
  if(alert||impact&&progress<.65)c.translate(Math.round(Math.sin(t*80)*3),0)
@@ -264,23 +263,35 @@ export function draw(canvas,s,t,battle){
      if(sad)label(x,yy-34,'…','#90caff')
    }
    desk(x,y-3,p.job,t)
-   if(growth&&r.gain&&p.job===0)for(let j=0;j<8;j++){
+   if(growth&&p.job===0)for(let j=0;j<8;j++){
     const v=clamp((elapsed-.16-j*.055)/.75)
     if(v>0&&v<1)star(x+10+(300-x)*v,y-16-44*Math.sin(v*Math.PI)+j%4,2,'#f380ff')
    }
  })
- if(hp>0){
-   const pulse=growth&&r.gain?clamp(elapsed-.62)*.2:impact?-.07:0
+ if(!m||r?.birth&&elapsed<intro){
+   // Product dashboard on wheels in the meeting space.
+   box(268,70,84,49,ink);box(271,73,78,43,'#163b58')
+   for(const x of [274,343]){box(x,119,3,9,ink);box(x-3,127,9,3,ink)}
+   for(let i=0;i<9;i++){
+     const h=3+Math.round((i+1)*Math.min(s.clients.length,10)*.26)
+     box(278+i*7,111-h,5,h,i%2?'#28aeae':ice)
+   }
+   label(309,85,'CLIENTS '+s.clients.length,cream,9)
+   if(r?.birth){
+     const v=clamp((elapsed-.4)/1.2)
+     label(40,44,'！？',gold,17)
+     if(v>0)monster(m,26+v*281,68+v*58-55*Math.sin(v*Math.PI),t,m.hp)
+   }
+ }else if(hp>0){
+   const pulse=growth?clamp(elapsed-.62)*.2:impact?-.07:0
    monster(m,307,126,t,hp,pulse)
- }
- else for(let i=0;i<27;i++)star(260+i*37%99,132-(t*35+i*7)%90,i%3,[cream,ice,gold][i%3])
- if(growth)label(298,22,(r.gain?'負債吸収':'他社の負債')+'  ＋'+r.growth,'#ffadec')
+ }else for(let i=0;i<27;i++)star(260+i*37%99,132-(t*35+i*7)%90,i%3,[cream,ice,gold][i%3])
+ if(growth)label(298,22,'負債吸収  ＋'+r.growth,'#ffadec')
  if(alert){
   box(0,0,384,150,'#ff194833')
   box(0,46,384,35,'#301735e6')
   for(let x=0;x<384;x+=14){box(x,46,8,3,gold);box(x,78,8,3,gold)}
-  const b=s.beasts[r.evolutions[0]]
-  label(192,69,'⚠ 進化！ '+b.name+(r.evolutions.length>1?' ほか'+(r.evolutions.length-1)+'体':'')+'  ⚠','#ff8b76',16)
+  label(192,69,'⚠ 進化！ '+m.name+'  ⚠','#ff8b76',16)
  }
  if(r&&time>-.12&&sale<0)fighters.forEach((p,i)=>{
    const x=204+i%3*21+(hit?.id===p?Math.round(10*Math.sin(progress*Math.PI)):0)
@@ -316,7 +327,7 @@ export function draw(canvas,s,t,battle){
  }
  c.restore()
  if(r){
-  caption=closing>=0?'月末決算':sale>=0?'営業 '+(r.seller==null?'担当なし':profiles[r.seller][0]):alert?'負債が進化！':growth?'レガシー開発中':hit?profiles[hit.id][0]+'の改修！':r.kill&&hp===0?'移行完了！':'モダン化開発'
+  caption=closing>=0?'月末決算':sale>=0?'営業 '+(r.seller==null?'担当なし':profiles[r.seller][0]):alert?'負債が進化！':r.birth?'サーバーに異変！':growth?'開発中':hit?profiles[hit.id][0]+'の改修！':r.kill&&hp===0?'討伐成功！':'開発中'
   return {hp,caption,finished:closing>.85}
  }
 }
@@ -330,7 +341,7 @@ export function welcome(canvas,m){
   c=canvas.getContext('2d')
   c.drawImage(scenery,0,40,192,100,0,0,192,100)
   const v=clamp((t-.3)*1.5)
-  person(0,122+v*21,82-10*Math.sin(Math.PI*v),t,2)
+  person(1,122+v*21,82-10*Math.sin(Math.PI*v),t,2)
   if(v>0){
    c.save()
    c.translate(24+v*51,48+v*32-32*Math.sin(Math.PI*v))
