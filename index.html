@@ -3,33 +3,41 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>星獣決闘｜星脈戦線</title>
+  <meta name="theme-color" content="#061422">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css">
+  <title>深海航路 ｜ DEEP ECHO</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <h1>✦ 星獣決闘 <small>星脈戦線</small></h1>
-  <button id="rules">ルール</button>
-  <button id="edit">デッキ編集</button>
-  <button id="new">再戦</button>
+  <h1>深海航路 <small>DEEP ECHO</small></h1>
+  <button id="deck">デッキ</button>
+  <button id="guide">遊び方</button>
+  <button id="new">再出航</button>
 </header>
 <main>
-  <section id="arena" aria-label="対戦フィールド">
-    <div class="leader" id="cpu"></div>
-    <div class="field" id="opponent"></div>
-    <div class="line"><b id="turn"></b><strong id="status" role="status"></strong><button id="end"></button></div>
-    <div class="field" id="own"></div>
-    <div class="leader" id="human"></div>
+  <div class="nav"><strong id="depth"></strong><div id="path"></div><b id="gold"></b></div>
+  <section id="sea">
+    <canvas id="ocean" width="400" height="132" aria-label="深海をゆく探査艇と海の生き物"></canvas>
+    <div id="pilot" class="meter"></div>
+    <div id="enemy" class="meter"></div>
+    <div id="plan"></div>
   </section>
-  <aside>
-    <div class="bar"><strong>手札</strong><button id="swap">初手を引き直す</button><button id="surge">星脈解放</button><button id="history">ログ</button></div>
-    <div id="hand"></div>
-    <div id="detail"></div>
-    <div id="moves"></div>
-  </aside>
+  <section id="battle">
+    <div class="controls">
+      <b id="turn"></b><strong id="energy"></strong>
+      <div id="pulse"></div>
+      <button id="end" class="primary">ターン終了 ▸</button>
+    </div>
+    <div id="message" role="status"></div>
+    <div id="hand" class="cards"></div>
+    <div class="piles"><button id="draw"></button><span id="buffs"></span><button id="discard"></button></div>
+  </section>
+  <section id="choices" hidden></section>
+  <div id="mods"></div>
+  <p id="error" role="alert"></p>
 </main>
-<dialog><h2></h2><div id="content"></div><form method="dialog"><button>閉じる</button></form></dialog>
+<dialog><h2></h2><div id="body"></div><form method="dialog"><button>閉じる</button></form></dialog>
 <script type="module" src="./ui.js"></script>
 </body>
 </html>
