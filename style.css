@@ -116,3 +116,65 @@ dialog .profile{flex-wrap:wrap}
  #office{padding:11px}
  #predict{margin:4px 0 10px}
 }
+:root{--ink:#1c2945;--paper:#f5faff;--gold:#ffe291}
+body{background:linear-gradient(135deg,#111a34,#284472) fixed}
+main,header,footer{background:#172743}
+header{border-color:#101b31}
+h1{font-size:22px;color:#fff;letter-spacing:.5px}
+#stats{background:#0e1d36}
+#monster{background:#223759;border-color:#16213c}
+#monster .line{flex-wrap:wrap}
+#monster .line span{font-size:13px}
+#office{background:#dbe7f6;border-top-color:#fff;padding-top:8px}
+#outlook{background:#f5faff;border:1px solid #a4b9d7;border-left:4px solid #3966b3;border-radius:6px;padding:6px 9px;margin-bottom:7px;font-size:12px}
+#outlook .line+.line{margin-top:3px;color:#455879}
+.heading h2:before{color:#4873ca}
+#hire{color:#284e87;border-color:#6b91ba;box-shadow:0 2px #859fbe;background:#fff}
+.row,.candidate{border-color:#a8bed8;box-shadow:0 2px #b3c8de}
+.role{background:#e5eff9;border-color:#b8cbe1;box-shadow:0 2px #aac0d8;color:#304263}
+.role span{white-space:nowrap}
+.role i{position:absolute;left:3px;top:0;font-style:normal;color:#a55506}
+.role[aria-pressed=true] i{color:#ffe788}
+.identity small,.candidate small{color:#536486}
+.face{background:#b9d9f7;border-color:#4e6594}
+#tip{margin:0 0 7px;padding:6px 9px;color:#fff0c3;background:#2a4167;border-radius:5px;font-size:12px;min-height:30px}
+#tip span{flex:1}
+.skip{color:#c7eaff;text-decoration:underline;font-size:11px;padding:7px 1px}
+#predict small{color:#d3e5fd}
+.guide{outline:3px solid #ff742d;animation:guide 1s infinite alternate}
+@keyframes guide{to{outline-color:#ffba3c;box-shadow:0 0 8px #e97922}}
+dialog{background:#1b3051;border-color:#7caad3}
+.entry{background:#112442}
+#menu,.secondary{background:#304975;border-color:#607da6}
+@media(max-width:689px){
+ header{padding:8px 9px;gap:5px}
+ h1{font-size:clamp(14px,4.45vw,19px);letter-spacing:0}
+ #crest .icon{width:28px;height:28px}
+ #menu{padding:3px 7px}
+ time{font-size:12px}
+ #stats button{font-size:14px}
+ .role{font-size:clamp(10px,2.95vw,12px)}
+ .role i{font-size:10px}
+ .heading{margin-bottom:6px}
+ .heading h2{font-size:15px}
+ #hire{padding:4px 12px}
+ #office{padding:7px 8px 10px}
+ .role{min-height:45px}
+ #roster{gap:6px}
+ #tip{font-size:11px}
+}
+@media(max-width:359px){
+ .role span{font-size:9px}
+ #monster .line span{font-size:11px}
+ #stats button{font-size:12px}
+ #outlook{font-size:11px}
+}
+#arrival{width:100%;height:auto;max-height:150px;object-fit:cover;border:2px solid #5882af;border-radius:7px}
+.role,.identity{scroll-margin-bottom:170px}
+@media(max-height:660px){
+ footer{padding-top:4px}
+ #tip{margin-bottom:4px;padding:3px 6px}
+ #predict{margin-bottom:4px}
+ #go{padding:7px}
+ #arrival{max-height:90px}
+}
