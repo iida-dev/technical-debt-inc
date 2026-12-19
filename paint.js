@@ -1,4 +1,4 @@
-import {stage,profiles} from './guild.mjs'
+import {profiles} from './guild.mjs'
 // The stage is drawn on a fixed pixel grid. All sprites share a dark outline.
 const ink='#211b39',cream='#fff2be',gold='#ffbc46',ice='#8cfff0'
 let c
@@ -46,7 +46,7 @@ const suit=[
  '..############.',
  '....#bb##bb#...',
  '....#######....']
-function person(id,x,y,t,k=1,action=false){
+function person(id,x,y,t,k=1,action=false,sad=false){
  const pal={'#':ink,h:hair[id],s:'#c77c68',l:cream,e:ink,f:'#ffe0ac',o:'#f19482',g:"#df4568",c:jackets[id],b:'#90523f',d:'#504169'}
  c.save()
  c.translate(Math.round(x)-7*k,Math.round(y)-21*k)
@@ -64,6 +64,7 @@ function person(id,x,y,t,k=1,action=false){
  if(Math.sin(t*2.3+id)>.978||action){
    for(const u of [6,10]){box(u,6+bob,1,2,pal.f);box(u-1,7+bob,2,1,ink)}
  }
+ if(sad){box(6,9+bob,4,1,ink);box(10,8+bob,1,3,ice)}
  if(action){
    box(12,11,4,3,ink);box(13,11,3,2,pal.f)
    box(10,14,10,2,ink);box(16,9,5,6,ink);box(17,9,4,5,ice);box(18,11,1,1,cream)
@@ -133,11 +134,11 @@ function desk(x,y,job,t){
  box(x-8,y-3+Math.sin(t*15),4,3,'#ffe2be');box(x-2,y-3+Math.cos(t*15),4,3,'#ffe2be')
  box(x-16,y-6,5,6,cream);box(x-16,y-6,5,1,'#894b3d')
 }
-function monster(m,x,y,t,hp,pulse=0){
+function monster(m,x,y,t,scale){
  c.save()
  c.translate(Math.round(x),Math.round(y))
- const id=m.id,n=stage(m,hp)
- const zoom=([.53,.96,1.22,1.52][n]+.11*Math.min(1,hp/m.max)+pulse)*(id===0?1.14:1)
+ const id=m.id,n=m.severity
+ const zoom=[0,.39,.65,.96][n]*scale
  c.scale(zoom,zoom)
  const bob=Math.round(Math.sin(t*3)*2)
  disk(0,0,32,5,'#243754')
@@ -189,16 +190,19 @@ function monster(m,x,y,t,hp,pulse=0){
   for(const x of [-11,1])box(x,-50+bob,6,4,'#ff6949')
   if(n)star(-2,-25+bob,6,ice)
  }else{
-  const dragon=id===4,col=dragon?'#dd4a65':'#52c684'
-  if(dragon&&n)for(const s of [-1,1]){
-   for(let i=0;i<25;i++){
-    const v=15+i
-    const h=22+Math.round(Math.sin(i*.35)*4)
-    box(s*v,-41-i+bob,3,h+5,ink);box(s*v,-39-i+bob,2,h,'#a23266')
+  if(id===4){
+   for(let i=0;i<7;i++){
+    const y=-11-i*7,x=Math.round(9*Math.sin(t*4+i*.9))
+    disk(x,y,12,10,ink);disk(x,y,10,9,i%2?'#ff6673':'#ffc477')
+    if(i===6){disk(x,y,16,13,ink);disk(x,y,14,11,'#ff6075');eyes(x,y)}
+    else box(x-6,y+2,11,2,cream)
    }
+   c.restore()
+   return
   }
+  const col='#52c684'
   disk(0,-17,26,18,ink);disk(0,-17,23,16,col);disk(-3,-14,13,11,'#ffcf72')
-  for(const j of dragon||!n?[0]:[-1,1,0]){
+  for(const j of [-1,1,0]){
    const x=j*24-4+Math.sin(t*2+j)*3,y=-52+Math.abs(j)*14+bob
    for(let i=1;i<9;i++){
     disk(x*i/9,-14+(y+14)*i/9,9,9,ink)
@@ -206,7 +210,7 @@ function monster(m,x,y,t,hp,pulse=0){
    }
    for(const s of [-1,1])for(let i=0;i<10;i++)box(x+s*(13-i/2)-i/2,y-19+i,i+1,2,cream)
    disk(x,y,16,13,ink);disk(x,y,14,11,col);eyes(x-1,y)
-   if(dragon)crown(x,y-11)
+
   }
  }
  if(n===3){
@@ -228,129 +232,82 @@ function label(x,y,msg,color=cream,size=12){
  c.strokeText(msg,x,y);c.fillText(msg,x,y)
 }
 const clamp=x=>Math.min(1,Math.max(0,x))
-export function draw(canvas,s,t,battle){
- c=canvas.getContext('2d')
- const r=battle?.result
- const elapsed=t-(battle?.time||0)
- const intro=r?.birth?1.6:r?.monster&&r.growth?1.25:.66
- const evolution=r?.evolves ? .86 : 0
- const time=elapsed-intro-evolution
- const step=.61
- const index=Math.floor(time/step),progress=time/step-index
- const hit=r?.hits[index]
- const impact=hit&&progress>.48
- const count=r?Math.max(0,Math.min(r.hits.length,index+(impact?1:0))):0
- const sale=time-(r?.hits.length||0)*step-.32
- const closing=sale-1.05
- const alert=r&&elapsed>=intro&&time<0
- const m=r?r.monster:s.monster
- const hp=!m?0:!r?m.hp:count?r.hits[count-1].hp:elapsed<intro?(r.birth?0:r.start):r.before
- const growth=r&&elapsed<intro&&r.growth&&m&&!r.birth
- c.save()
- c.drawImage(scenery,0,0)
- if(alert||impact&&progress<.65)c.translate(Math.round(Math.sin(t*80)*3),0)
- const workers=battle?.staff||s.staff
- const fighters=battle?.party||[]
- workers.forEach((p,i)=>{
-   const x=25+i%4*46+(i>=4?23:0),y=i<4?(workers.length>4?91:108):129
-   const deployed=r&&time>-.12&&sale<0&&fighters.includes(p.id)
-   if(!deployed){
-     const happy=sale>=0&&r&&(p.id===r.seller?r.deal:r.kill)
-     const sad=r&&sale>=0&&p.id===r.seller&&!r.deal
-     const yy=y-(happy?Math.abs(Math.sin(t*12))*7:sad?-4:0)
-     person(p.id,x-5,yy,t,1.45)
-     if(happy)star(x,yy-34,3,gold)
-     if(sad)label(x,yy-34,'…','#90caff')
-   }
-   desk(x,y-3,p.job,t)
-   if(growth&&p.job===0)for(let j=0;j<8;j++){
-    const v=clamp((elapsed-.16-j*.055)/.75)
-    if(v>0&&v<1)star(x+10+(300-x)*v,y-16-44*Math.sin(v*Math.PI)+j%4,2,'#f380ff')
-   }
- })
- if(!m||r?.birth&&elapsed<intro){
-   // Product dashboard on wheels in the meeting space.
-   box(268,70,84,49,ink);box(271,73,78,43,'#163b58')
-   for(const x of [274,343]){box(x,119,3,9,ink);box(x-3,127,9,3,ink)}
-   for(let i=0;i<9;i++){
-     const h=3+Math.round((i+1)*Math.min(s.clients.length,10)*.26)
-     box(278+i*7,111-h,5,h,i%2?'#28aeae':ice)
-   }
-   label(309,85,'CLIENTS '+s.clients.length,cream,9)
-   if(r?.birth){
-     const v=clamp((elapsed-.4)/1.2)
-     label(40,44,'！？',gold,17)
-     if(v>0)monster(m,26+v*281,68+v*58-55*Math.sin(v*Math.PI),t,m.hp)
-   }
- }else if(hp>0){
-   const pulse=growth?clamp(elapsed-.62)*.2:impact?-.07:0
-   monster(m,307,126,t,hp,pulse)
- }else for(let i=0;i<27;i++)star(260+i*37%99,132-(t*35+i*7)%90,i%3,[cream,ice,gold][i%3])
- if(growth)label(298,22,'負債吸収  ＋'+r.growth,'#ffadec')
- if(alert){
-  box(0,0,384,150,'#ff194833')
-  box(0,46,384,35,'#301735e6')
-  for(let x=0;x<384;x+=14){box(x,46,8,3,gold);box(x,78,8,3,gold)}
-  label(192,69,'⚠ 進化！ '+m.name+'  ⚠','#ff8b76',16)
+const happy=['release','enterprise','spinoff','improve','farewell','avert','mentor','customer']
+const worry=['issue','miss','incident','halt','churn']
+function dashboard(s,t){
+ box(262,61,98,58,ink);box(265,64,92,52,'#18385c')
+ for(const x of [270,351]){box(x,119,3,9,ink);box(x-3,127,9,3,ink)}
+ label(311,78,'ひとふで',ice,11)
+ for(let i=0;i<8;i++){
+   box(270+i*10,86,8,9,i<s.assets.length?'#40ba9a':'#355180')
+   if(i<s.assets.length)star(274+i*10,90,1)
  }
- if(r&&time>-.12&&sale<0)fighters.forEach((p,i)=>{
-   const x=204+i%3*21+(hit?.id===p?Math.round(10*Math.sin(progress*Math.PI)):0)
-   const y=109+Math.floor(i/3)*15
-   disk(x,y,10,2,'#505885')
-   person(p,x,y,t,1.2,hit?.id===p)
- })
- if(hit){
-   const x=214+fighters.indexOf(hit.id)%3*21
-   if(!impact){
-    const v=progress*2
-    for(let j=5;j>=0;j--)disk(x+(305-x)*v-j*4,97-12*v,6-j,6-j,j?ice:cream)
-    label(x+(305-x)*v,87,'</>',ice)
-   }else{
-    for(let i=0;i<14;i++){
-     const d=92*(progress-.48)
-     star(304+Math.cos(i*2.4)*d,91+Math.sin(i*2.4)*d,i%4,i%2?gold:cream)
-    }
-    label(297,63-progress*26,hit.hit?'−'+hit.hit:'無効',cream,19)
-   }
+ label(311,109,'CLIENTS '+s.clients.length,cream,9)
+ if(s.clients.length>=7){
+  box(231,107,16,17,'#bc7044')
+  for(let i=-2;i<=2;i++)disk(239+i*3,99+i*i,4,9,i%2?'#48bf85':'#26746b')
  }
- let caption
- if(r&&sale>=0&&closing<0&&r.seller!=null){
-   person(r.seller,221,127-(r.deal?Math.abs(Math.sin(t*12))*8:0),t,2)
-   box(235,61,28,35,ink);box(237,63,24,31,cream)
-   for(let i=0;i<4;i++)box(240,67+i*4,17,1,ink)
-   if(sale>.3){disk(254,86,5,5,r.deal?'#ef595b':'#919bb0');label(249,52,r.deal?'成約！':'見送り',gold)}
- }
- if(r&&closing>=0){
-   box(88,49,208,43,'#161e3feb')
-   label(192,65,'月末決算　'+(r.net>=0?'+':'')+r.net+'万円',r.net>=0?ice:'#ffaaa2')
-   label(192,84,'資金 '+Math.round(r.balance+r.net*clamp(closing/.54))+'万円',cream,15)
- }
- c.restore()
- if(r){
-  caption=closing>=0?'月末決算':sale>=0?'営業 '+(r.seller==null?'担当なし':profiles[r.seller][0]):alert?'負債が進化！':r.birth?'サーバーに異変！':growth?'開発中':hit?profiles[hit.id][0]+'の改修！':r.kill&&hp===0?'討伐成功！':'開発中'
-  return {hp,caption,finished:closing>.85}
+ if(s.spinoff)star(350,71,3+Math.round(Math.cos(t*4)),gold)
+}
+function problems(before,after,k,t){
+ const slots=[[207,103],[162,100],[99,119],[27,97],[259,130]]
+ for(let id=0;id<slots.length;id++){
+  const start=before.find(i=>i.id===id)?.severity||0
+  const end=after.find(i=>i.id===id)?.severity||0
+  const size=start+(end-start)*k
+  if(!size)continue
+  const [x,y]=slots[id]
+  const severity=Math.ceil(size)
+  monster({id,severity},x,y,t,size/severity)
+  if(start!==end&&k>0&&k<1)for(let i=0;i<8;i++)star(x+Math.cos(i*2)*k*33,y-20+Math.sin(i*2)*k*22,2,end>start?'#fe7777':ice)
  }
 }
-
-// Short, non-blocking scene for the first launch.
-export function welcome(canvas,m){
- const start=performance.now()
- function animate(now){
-  if(!canvas.isConnected||!canvas.closest('dialog').open)return
-  const t=(now-start)/1000
-  c=canvas.getContext('2d')
-  c.drawImage(scenery,0,40,192,100,0,0,192,100)
-  const v=clamp((t-.3)*1.5)
-  person(1,122+v*21,82-10*Math.sin(Math.PI*v),t,2)
-  if(v>0){
-   c.save()
-   c.translate(24+v*51,48+v*32-32*Math.sin(Math.PI*v))
-   c.scale(v*1.38,v*1.38)
-   monster(m,0,0,t,m.hp)
-   c.restore()
-   label(132,26,'！',gold,20)
-  }
-  if(t<2.4)requestAnimationFrame(animate)
+export function draw(canvas,s,t,animation){
+ c=canvas.getContext('2d')
+ const r=animation?.result
+ const elapsed=r?t-animation.time:0
+ const event=r?.events.find(e=>['enterprise','spinoff','halt','miss','farewell','issue','incident','avert'].includes(e.kind))||r?.events[0]
+ const featured=r&&elapsed>.83
+ const farewell=featured&&event.kind==='farewell'
+ const ok=featured&&happy.includes(event.kind),sad=featured&&worry.includes(event.kind)
+ const workers=animation?.staff||s.staff
+ c.drawImage(scenery,0,0)
+ dashboard(s,t)
+ for(const [i,p] of workers.entries()){
+   const x=25+i%4*46+(i>=4?23:0),y=i<4?(workers.length>4?91:108):129
+   const waving=farewell||ok&&p.id===event.id
+   const jump=waving?Math.abs(Math.sin(t*9))*5:0
+   if(!farewell){
+     person(p.id,x-5,y-jump,t,1.45,waving,sad)
+     if(sad)label(x,y-34,'…',cream)
+   }
+   desk(x,y-3,p.job,t)
+   if(r&&p.job===1&&!featured)star(x+10,y-16,1+Math.round(Math.sin(t*15)),ice)
  }
- requestAnimationFrame(animate)
+ problems(r?.before||s.issues,s.issues,r?clamp((elapsed-.5)*2):1,t)
+ if(!r)return false
+ if(!featured){
+   label(303,29,r.stop?'緊急対応':r.team.length?'設計レビュー中':'今月の開発',cream,13)
+   return false
+ }
+ if(farewell){
+   box(12,57,210,18,'#304675')
+   label(117,70,'田中さん、ありがとう！',cream)
+   for(const [i,p] of workers.entries())person(p.id,30+31*i,143-Math.abs(Math.sin(t*8+i))*5,t,1.7,true)
+   for(let j=0;j<7;j++)disk(35+j*5,120+Math.cos(j)*4,4,4,j%2?gold:'#ff7a9a')
+ }else{
+   person(event.id,233,135-(ok?Math.abs(Math.sin(t*8))*6:0),t,1.8,ok,sad)
+   if(sad)label(234,89,'！','#ff938a',17)
+   if(event.kind==='release'||event.kind==='spinoff')label(311,53,'NEW!',gold,14)
+   if(event.kind==='enterprise'||r.deal){
+     box(248,101,20,26,ink);box(250,103,16,22,cream)
+     for(let i=0;i<4;i++)box(252,106+i*3,11,1,ink)
+     disk(260,120,3,3,'#e14951')
+   }
+ }
+ if(ok)for(let i=0;i<32;i++)box((i*67+Math.sin(t*5+i)*6)%384,(elapsed*49+11*i)%140,3,3,[gold,ice,'#ff7385',cream][i%4])
+ box(0,5,384,39,'#101b37ed')
+ label(192,19,event.title,sad?'#ffa295':gold,12)
+ label(192,36,event.text.slice(0,33)+(event.text.length>33?'…':''),cream,10)
+ return elapsed>2.8
 }

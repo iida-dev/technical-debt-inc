@@ -1,119 +1,108 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {start,advance,forecast,hire,stage,efficiency,threshold,profiles,goal} from './guild.mjs'
-const fresh=()=>start(()=>0)
-const all=(s,job)=>s.staff.forEach(p=>p.job=job)
-test('創業時は社員3人、3契約、負債も怪物もなし。全員が日本名',()=>{
- const s=fresh()
- assert.equal(s.monster,null)
- assert.equal(s.debt,0)
- assert.equal(s.staff.length,3)
- assert.equal(s.clients.length,3)
- assert.ok(profiles.every(([name])=>/^\p{Script=Han}+ \p{Script=Han}+$/u.test(name)))
- assert.equal(s.end,'')
+import {start,advance,forecast,hire,term,projects,done} from './guild.mjs'
+const fixed=()=>.25
+const run=(s,last)=>{while(!s.end&&s.month<=last)advance(s,fixed)}
+const kinds=s=>s.timeline.map(e=>e.kind)
+test('創業から最初の製品公開までは問題なし。過去の担当と公開月が残る',()=>{
+ const s=start(fixed)
+ assert.equal(s.unlocked,false)
+ const r=advance(s,fixed)
+ assert.ok(r.deal)
+ assert.equal(s.issues.length,0)
+ assert.equal(s.assets[0].owner,0)
+ assert.equal(s.assets[0].month,1)
+ assert.equal(forecast(s).need>r.need,true)
+ run(s,4)
+ assert.ok(s.unlocked)
+ assert.equal(s.issues[0].id,0)
 })
-test('開発しなければ時間が経っても怪物は生まれずクリアもできない',()=>{
- const s=fresh()
- all(s,2)
- for(let i=0;i<10;i++)advance(s,()=>0)
- assert.equal(s.monster,null)
- assert.equal(s.debt,0)
- assert.notEqual(s.end,'won')
-})
-test('新旧すべて同じ契約。新規売上は継続し導入作業は一度だけ',()=>{
- const s=fresh(),f=forecast(s)
- const r=advance(s,()=>0)
- assert.equal(forecast(s).income,f.income+r.deal.fee)
- assert.equal(forecast(s).need,f.need+6+10)
- assert.deepEqual(Object.keys(s.clients[0]),Object.keys(r.deal))
- all(s,0)
- advance(s,()=>0)
- assert.equal(forecast(s).need,f.need+6)
- assert.equal(forecast(s).income,f.income+r.deal.fee)
-})
-test('実作業の蓄積が閾値を超えた月だけ初登場。予測と結果が一致',()=>{
- const s=fresh()
- let first=0
- for(let i=0;i<8;i++){
-   const f=forecast(s),before=s.debt,r=advance(s,()=>0)
-   assert.equal(s.debt,before+f.growth)
-   assert.equal(s.debt,f.after)
-   if(r.first){first++;assert.ok(before<threshold&&s.debt>=threshold);assert.equal(s.monster.id,0)}
+test('同じ創業履歴・同じ市場でも、改善の実績で審査・障害・退職・再利用が分岐',()=>{
+ const a=start(fixed)
+ run(a,4)
+ assert.ok(hire(a,2))
+ assert.ok(hire(a,6))
+ const b=structuredClone(a)
+ for(const s of [a,b])s.cash=5000
+ b.staff[1].job=1
+ b.staff.find(p=>p.id===2).job=1
+ while(a.month<=term){
+  assert.deepEqual(a.outlook,b.outlook)
+  if(a.month>9)for(const s of [a,b])s.staff.find(p=>p.id===3).job=0
+  if(b.month>=12)for(const p of b.staff)p.job=0
+  if(b.assets.length>=2&&!done(b,2))b.staff.find(p=>p.id===2).job=1
+  advance(a,fixed)
+  advance(b,fixed)
  }
- assert.equal(first,1)
- assert.ok(stage(s.monster)>0)
- assert.ok(forecast(s).eff<90)
+ assert.ok(kinds(a).includes('miss'))
+ assert.equal(kinds(a).filter(k=>k==='halt').length,2)
+ assert.ok(kinds(a).includes('incident'))
+ for(const kind of ['enterprise','avert','farewell','spinoff'])assert.ok(kinds(b).includes(kind),kind)
+ assert.ok(!kinds(b).includes('halt'))
+ assert.ok(!kinds(b).includes('incident'))
+ assert.equal(b.end,'won')
+ assert.equal(a.assets[0].name,b.assets[0].name)
+ assert.ok(!b.staff.some(p=>p.id===0))
 })
-test('放置すると同じ人員でも仕事が遅くなり、解約しても負債は消えない',()=>{
- const s=fresh()
- const initial=forecast(s).care
- for(let i=0;i<11;i++)advance(s,()=>0)
- assert.ok(forecast(s).care<initial)
- all(s,2)
- s.stress=95
- const debt=s.debt
+test('改善では直接売上を生まない。共通化で要望の追加作業がなくなる',()=>{
+ const s=start(fixed)
+ run(s,4)
+ for(const p of s.staff)p.job=p.id===0?0:1
+ s.stress=0
+ const prior=forecast(s)
+ const r=advance(s,fixed)
+ assert.equal(r.income,prior.income)
+ assert.equal(r.deal,undefined)
+ assert.ok(s.improvements[0]>0)
+ run(s,7)
+ assert.ok(done(s,0))
+ assert.ok(!s.issues.some(x=>x.id===0))
+})
+test('予定月前の切り替えはできない。担当の得意分野が進捗に反映される',()=>{
+ const s=start(fixed)
+ run(s,4)
+ s.staff[1].job=1
  const f=forecast(s)
- assert.ok(f.loss>0)
- advance(s,()=>.99)
- assert.ok(s.debt>=debt)
- assert.ok(s.monster)
+ assert.equal(f.gains[3],0)
+ assert.ok(f.gains[4]>f.gains[0])
 })
-test('討伐による直接売上なし。効率回復後も開発で別の怪物が出る',()=>{
- const s=fresh()
- for(let i=0;i<5;i++)advance(s,()=>0)
- const first=s.monster
- all(s,1)
- for(let i=0;i<3&&s.monster;i++){
-   const {income,loss}=forecast(s)
-   const r=advance(s,()=>0)
-   assert.equal(r.income,income-loss)
- }
- assert.equal(s.monster,null)
- assert.equal(s.kills,1)
- assert.equal(forecast(s).eff,100)
- assert.equal(s.history.find(r=>r.kill).monster.name,first.name)
- all(s,0)
- while(!s.monster&&!s.end)advance(s,()=>0)
- assert.notEqual(s.monster.name,first.name)
- assert.equal(s.history[0].first,false)
+test('田中が担当していなければ引き継ぎなしでも開発停止しない',()=>{
+ const s=start(fixed)
+ s.cash=5000
+ s.staff[0].job=2
+ hire(s,6)
+ run(s,19)
+ assert.ok(!s.assets.some(a=>a.owner===0))
+ assert.equal(s.history[0].stop,false)
 })
-test('成長、要求達成、討伐、効率、黒字を同時に3か月維持してクリア',()=>{
- const s=fresh()
- while(s.clients.length<goal)s.clients.push({name:'試験社',fee:35})
- hire(s,2);hire(s,6);all(s,0)
- s.kills=1
- advance(s)
- assert.equal(s.streak,0)
- s.kills=2
- advance(s)
- assert.equal(s.streak,1)
- all(s,2)
- advance(s)
- assert.equal(s.streak,0)
- s.debt=0;s.monster=null
- all(s,0)
- advance(s,()=>0);advance(s,()=>0)
- assert.equal(s.end,'')
- advance(s,()=>0)
+test('改善の成果は怪物をすべて消さなくても会社に残る',()=>{
+ const s=start(fixed)
+ s.month=24
+ s.clients=Array.from({length:7},(_,i)=>({name:String(i),fee:40}))
+ s.assets=Array.from({length:3},(_,i)=>({owner:1,month:1,name:String(i)}))
+ s.profits=[30,20]
+ s.requests=5
+ s.improvements[4]=projects[4][1]
+ advance(s,fixed)
+ assert.ok(s.issues.length)
  assert.equal(s.end,'won')
- assert.ok(efficiency(s.debt)>=80)
 })
-test('採用、昇級、定年退職',()=>{
- const s=fresh()
- s.cash=100000
- assert.ok(hire(s,4))
- assert.ok(!hire(s,4))
- for(let i=0;i<30;i++)advance(s,()=>0)
- assert.ok(s.staff.every(p=>p.id!==0))
- assert.ok(s.staff.find(p=>p.id===4).level>1)
+test('採用を二重計上せず沿革に記録。途中保存から再現可能',()=>{
+ const s=start(fixed)
+ assert.ok(hire(s,2))
+ assert.ok(!hire(s,2))
+ assert.equal(kinds(s).filter(k=>k==='hire').length,1)
+ run(s,7)
+ const copy=JSON.parse(JSON.stringify(s))
+ run(s,24);run(copy,24)
+ assert.deepEqual(JSON.parse(JSON.stringify(s)),JSON.parse(JSON.stringify(copy)))
 })
-test('資金が0なら倒産、以降は月が進まない',()=>{
- const s=fresh()
- all(s,0)
- s.cash=-forecast(s).net
- advance(s)
- assert.equal(s.cash,0)
+test('倒産で進行停止',()=>{
+ const s=start(fixed)
+ s.cash=1
+ s.staff.forEach(p=>p.job=0)
+ advance(s,fixed)
  assert.equal(s.end,'lost')
- advance(s)
+ advance(s,fixed)
  assert.equal(s.month,2)
 })
