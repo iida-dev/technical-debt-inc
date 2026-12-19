@@ -1,23 +1,35 @@
 <!doctype html>
 <html lang="ja">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>星獣決闘 | STARBOUND DUEL</title>
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="./style.css">
-<header><h1>✦ 星獣決闘</h1><button id="rules">遊び方</button><button id="new">デッキ変更・再戦</button></header>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>星獣決闘｜星脈戦線</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <h1>✦ 星獣決闘 <small>星脈戦線</small></h1>
+  <button id="rules">ルール</button>
+  <button id="edit">デッキ編集</button>
+  <button id="new">再戦</button>
+</header>
 <main>
-  <section id="arena">
+  <section id="arena" aria-label="対戦フィールド">
     <div class="leader" id="cpu"></div>
     <div class="field" id="opponent"></div>
-    <div class="line"><b id="turn"></b><span role="status" id="status"></span><button id="end">ターン終了 ▸</button></div>
+    <div class="line"><b id="turn"></b><strong id="status" role="status"></strong><button id="end"></button></div>
     <div class="field" id="own"></div>
     <div class="leader" id="human"></div>
   </section>
-  <div class="bar"><strong>あなたの手札</strong><button id="history">対戦ログ</button></div>
-  <div id="hand"></div>
-  <div id="detail"></div>
+  <aside>
+    <div class="bar"><strong>手札</strong><button id="swap">初手を引き直す</button><button id="surge">星脈解放</button><button id="history">ログ</button></div>
+    <div id="hand"></div>
+    <div id="detail"></div>
+    <div id="moves"></div>
+  </aside>
 </main>
 <dialog><h2></h2><div id="content"></div><form method="dialog"><button>閉じる</button></form></dialog>
 <script type="module" src="./ui.js"></script>
+</body>
 </html>
