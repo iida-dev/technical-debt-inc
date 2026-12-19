@@ -1,146 +1,36 @@
 export const zones = ['風鈴の里','せせらぎ林','夕凪の浜'];
-export const enemies = {
-  jelly: {name:'しずくもち',hp:29,power:6,xp:8},
-  mushroom: {name:'おばけ茸',hp:38,power:8,xp:10},
-  hornet: {name:'みつばち将軍',hp:48,power:9,xp:12},
-  crab: {name:'潮まねき',hp:56,power:10,xp:14},
-  boss: {name:'日照り大王',hp:118,power:13,xp:30}
-};
-
-export const maps = [
-  [
-    'TTTTTTTTTTTTTTTTTTTTTTTTT',
-    'TT.........TT..........TT',
-    'T....H.....TT.....H....TT',
-    'T..........T...........TT',
-    'T....=...f........=.....T',
-    'T....=............=.n...T',
-    'T....=..g.....f...=.....T',
-    'T....===================>',
-    'T...........=......s....T',
-    'T...f.......=..........TT',
-    'T......n....=...f......TT',
-    'TT..........=......c...TT',
-    'TT..f.......=.........TTT',
-    'TTTTT......===......TTTTT',
-    'TTTTTTTTTTTTTTTTTTTTTTTTT'
-  ],
-  [
-    'TTTTTTTTTTT~~~TTTTTTTTTTT',
-    'TT......TTT~~~T....c...TT',
-    'T..c.....TT~~~T...f....TT',
-    'T....f....T~~~T........TT',
-    'T....=====a=======b==..TT',
-    'TT...=.....~~~......=...T',
-    'T....=..f..~~~..f...=...T',
-    '<=====.....~~~......====>',
-    'T....=.....~~~......=...T',
-    'T....=.....~~~......=...T',
-    'TT...===============d...T',
-    'TT...f.....~~~.....f...TT',
-    'TTT...n....~~~T.......TTT',
-    'TTTT......T~~~TT.....TTTT',
-    'TTTTTTTTTTT~~~TTTTTTTTTTT'
-  ],
-  [
-    'TTTTTTTTTTTTTTT~~~~~~~~~~',
-    'TT...........TTT~~~~~~~~~',
-    'T....f........TTT~~~~~~~~',
-    'T..c......f....TTT~~~~~~~',
-    'TT...............TTT~~~~~',
-    'T......f............~~~~~',
-    'T...........f........~~~~',
-    '<=======e=========B=w..~~',
-    'T......................~~',
-    'T....n.................~~',
-    'TT...............f....~~~',
-    'TTT....f.............~~~~',
-    'TTTT...............~~~~~~',
-    'TTTTT...........~~~~~~~~~',
-    'TTTTTT~~~~~~~~~~~~~~~~~~~'
-  ]
+export const enemies = [
+  {id:'a',name:'しずくもち',x:0,z:7,hp:29,power:6,xp:8},
+  {id:'b',name:'おばけ茸',x:-6,z:-4,hp:45,power:8,xp:10,bell:true},
+  {id:'d',name:'みつばち将軍',x:6,z:-4,hp:54,power:9,xp:12,bell:true},
+  {id:'e',name:'潮まねき',x:1,z:-14,hp:67,power:10,xp:14},
+  {id:'B',name:'日照り大王',x:0,z:-23,hp:160,power:13,xp:30,boss:true}
 ];
+export const villagers = [
+  {x:-2.7,z:17,name:'おばあちゃん',heal:true,text:'冷たい麦茶でひと休み。HPとMPが全回復したよ！'},
+  {x:4,z:15,name:'祭りの世話人',text:'橋を渡って左右の森へ。風鈴を2つ鳴らせば、浜辺の大王に挑めるよ。'},
+  {x:-5,z:-12,name:'浜辺の釣り人',text:'赤い円から飛び出して攻撃をかわせ！ 大王は体力が半分を切ると本気になるぞ。'}
+];
+export const chests = [
+  {id:'village',x:4,z:22},{id:'forest',x:-10,z:-7},{id:'beach',x:10,z:-17}
+];
+export const melon = {x:0,z:-28};
+export const houses = [[-7,15],[8,13],[-8,23],[10,23]];
+export const river = 4;
+export const bridgeWidth = 2.2;
 
 export function fresh() {
-  return {zone:0,x:12,y:8,hp:42,mp:12,level:1,xp:0,items:3,done:[],won:false};
+  return {x:0,z:21,hp:42,mp:12,level:1,xp:0,items:3,done:[],won:false};
 }
 export const maxHp=s=>34+s.level*8;
 export const maxMp=s=>10+s.level*2;
-export const bells=s=>Number(s.done.includes('b'))+Number(s.done.includes('d'));
-export const enemyAt={a:'jelly',b:'mushroom',d:'hornet',e:'crab',B:'boss'};
-export const key=(s,x,y)=>s.zone+'-'+x+'-'+y;
-
-export function tile(s,x,y) {
-  const ch=maps[s.zone][y]?.[x] || 'T';
-  if(enemyAt[ch] && s.done.includes(ch)) return '=';
-  if(ch==='c' && s.done.includes(key(s,x,y))) return 'o';
-  return ch;
-}
-
-export function ground(s,x,y) {
-  if(s.zone===0 && y>=1 && y<=3 && (Math.abs(x-5)<=2 || Math.abs(x-18)<=2)) return false;
-  return '.=fo'.includes(tile(s,x,y));
-}
-
-// タップ位置までの最短経路。人物や敵には隣のマスから話しかける。
-export function pathTo(s,x,y) {
-  const reach=ground(s,x,y)?0:1;
-  const queue=[{x:s.x,y:s.y,path:[]}];
-  const seen=new Set([s.x+s.y*25]);
-  for(const pos of queue) {
-    if(Math.abs(pos.x-x)+Math.abs(pos.y-y)<=reach) return pos.path;
-    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
-      const nx=pos.x+dx,ny=pos.y+dy;
-      if(!ground(s,nx,ny) || seen.has(nx+ny*25)) continue;
-      seen.add(nx+ny*25);
-      queue.push({x:nx,y:ny,path:[...pos.path,[nx,ny]]});
-    }
-  }
-  return null;
-}
-
+export const bells=s=>enemies.filter(e=>e.bell && s.done.includes(e.id)).length;
+export const zone=s=>s.z>river?0:s.z>-11?1:2;
+export const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function restore(s) {
   s.hp=maxHp(s);
   s.mp=maxMp(s);
 }
-
-export function startFight(id) {
-  return {...enemies[enemyAt[id]],id,turn:1};
-}
-export function intent(f) {
-  const heavy=f.turn%3===0;
-  const rage=f.id==='B' && f.hp<=59;
-  return {heavy,damage:f.power*(heavy?2:1)+(rage?3:0)};
-}
-
-export function heroMove(s,f,move) {
-  let damage=0;
-  if(move==='slash') damage=7+2*s.level;
-  if(move==='wave') {
-    if(s.mp<4) return null;
-    s.mp-=4;
-    damage=14+3*s.level;
-  }
-  if(move==='guard') s.mp=Math.min(maxMp(s),s.mp+5);
-  if(move==='fruit') {
-    if(s.items<1 || s.hp===maxHp(s)) return null;
-    s.items--;
-    s.hp=Math.min(maxHp(s),s.hp+30);
-  }
-  f.hp=Math.max(0,f.hp-damage);
-  return damage;
-}
-
-export function enemyMove(s,f,guard) {
-  const {damage,heavy}=intent(f);
-  const loss=guard?0:damage;
-  const counter=guard && heavy?10+s.level*2:0;
-  s.hp=Math.max(0,s.hp-loss);
-  f.hp=Math.max(0,f.hp-counter);
-  f.turn++;
-  return {loss,counter};
-}
-
 export function reward(s,f) {
   if(s.done.includes(f.id)) return;
   s.done.push(f.id);
@@ -150,4 +40,11 @@ export function reward(s,f) {
     s.level++;
     restore(s);
   }
+}
+
+export function walkable(x,z,trees) {
+  if(Math.abs(x)>14 || z>26 || z< -30) return false;
+  if(Math.abs(z-river)<2.1 && Math.abs(x)>bridgeWidth-.36) return false;
+  if(houses.some(([a,b])=>Math.abs(x-a)<2.95 && Math.abs(z-b)<2.55))return false;
+  return !trees.some(([a,b])=>(x-a)**2+(z-b)**2<.64);
 }
