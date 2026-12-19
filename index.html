@@ -3,41 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#183144">
-<title>すいか日和 3D ｜ 夏の冒険</title>
+<meta name="theme-color" content="#211c39">
+<title>レガシー王国 ～古代魔術からの脱却～</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main id="stage">
-  <canvas id="view" aria-label="すいか日和 3D 冒険フィールド"></canvas>
-  <div id="labels"></div>
-  <div id="hud">
-    <section class="panel stats">
-      <div><strong>ナギ</strong><span id="level"></span><small id="xp"></small></div>
-      <div>HP <meter id="hp"></meter><b id="health"></b></div>
-      <div>MP <meter id="mp"></meter><b id="magic"></b></div>
-    </section>
-    <nav><button id="camera" title="北を向く">北 ↑</button><button id="menu">メニュー</button></nav>
-  </div>
-  <div class="panel quest"><b id="zone"></b><span id="quest"></span></div>
-  <div id="message" role="status"></div>
-  <div id="stick"><div></div></div>
-  <section id="controls">
-    <button id="fruit"><kbd>Q</kbd>白桃 <span></span></button>
-    <button id="talk"><kbd>E</kbd>調べる</button>
-    <button id="roll"><kbd>Space</kbd>回避</button>
-    <button id="wave"><kbd>K</kbd>水龍波</button>
-    <button id="slash"><kbd>J</kbd>斬撃</button>
-  </section>
-  <footer>WASD / 矢印で移動　・　ドラッグで視点回転</footer>
+<main>
+<header><span id="crest"></span><h1>レガシー王国<small>～ 古代魔術からの脱却 ～</small></h1>
+<time></time><button id="menu" aria-label="商会メニュー">☰</button></header>
+<section id="art">
+<div id="stats"></div>
+<canvas id="world" width="384" height="150" aria-label="星灯商会と魔物のいる王国"></canvas>
+<button id="monster"></button>
+</section>
+<div id="office">
+<div class="heading"><h2>魔術師の配置</h2><button id="hire">＋ 採用</button></div>
+<div id="roster"></div>
+<div id="tip"></div>
+</div>
+<footer>
+<div id="predict"></div>
+<button class="primary" id="go">今月を進める　▶</button>
+</footer>
 </main>
-<dialog>
-  <h1>すいか日和 <em>3D</em></h1>
-  <p id="help"></p>
-  <button id="resume">冒険に戻る</button>
-  <button id="reset">最初から</button>
-</dialog>
-<script type="module" src="./game.js"></script>
+<dialog><div id="sheet"></div></dialog>
+<script type="module" src="game.js"></script>
 </body>
 </html>
