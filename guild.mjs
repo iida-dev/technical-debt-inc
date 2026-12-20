@@ -1,4 +1,3 @@
-export const jobs=["開発","リファクタリング","営業"]
 export const profiles=[
  ['田中 誠','開発リーダー',28,12,6,'仕様書の余白が足りなくなったよ。'],
  ['高橋 凛','テスト自動化担当',15,24,9,'昨日まで赤かったテスト、全部緑です！'],
@@ -9,8 +8,6 @@ export const profiles=[
  ['佐藤 葵','製品開発担当',27,15,7,'新機能の試作ができました！'],
  ['中村 海斗','セキュリティ担当',11,27,6,'監視ログに足跡が！']
 ]
-export const term=24
-export const date=n=>Math.ceil(n/12)+'年 '+((n-1)%12+1)+'月'
 export const roadmap=[
  ['一括請求','閉店後の請求書づくり、今日はもう終わりました。',24],
  ['店舗別の帳票','うちの店の書式まで覚えてくれたんですね。',40],
@@ -21,238 +18,255 @@ export const roadmap=[
  ['外部連携API','発注もひとふでにつながりました。',200],
  ['海外通貨対応','海外の支店でも、同じ画面です。',260]
 ]
-// Each improvement opens a different future, rather than spending points on a target.
-export const projects=[
- ['帳票の共通化',65,[2,6],'全支店に同じ変更を配れる。全国導入の前提に。'],
- ['設計ノートとペア作業',120,[0,2],'担当外の社員でも看板機能を改修できる。'],
- ['請求処理の分離',148,[2,4],'一括請求を別の製品でも再利用できる。'],
- ['基盤の切り替え',108,[4,7],'旧基盤のサポートが終了しても開発を続けられる。'],
- ['自動テスト',72,[1,7],'過去の帳票を再検証し、請求ミスを出荷前に発見。']
+export const title='技術的負債株式会社'
+export const deadline=24,term=36,investment=90
+export const date=n=>Math.ceil(n/12)+'年 '+((n-1)%12+1)+'月'
+export const policies=[
+ ['事業拡大','商談と新機能を優先。受注が増えれば採用を早めます。'],
+ ['短期成果','今月の納品と成約を急ぎます。短納期の実装は、後で手直しが必要になることも。'],
+ ['裁量と余白','社員が気づいた改善や研究を試せます。商談のペースは落ちます。'],
+ ['安定運営','顧客対応と品質を優先。基盤の期限が近づくと移行に集中します。']
 ]
-export const signs=['コピペスライム','属人化ファントム','スパゲッティヒドラ','レガシーゴーレム','バグワーム']
-export const causes=[
- '顧客ごとに複製した帳票。変更のたびに全社分を直す。',
- '担当者だけが知る請求の手順。引き継ぎが難しい。',
- '新機能の変更が過去の請求処理にまで波及する。',
- '旧基盤の更新が止まり、緊急対応に追われる。',
- '手作業での確認が追いつかず、請求ミスが発生する。'
-]
-const total=(list,fn)=>list.reduce((a,v)=>a+fn(v),0)
-const sumFees=s=>total(s.clients,c=>c.fee)
-const recruit=(id,job=0)=>{
- const [name,title,a,b,c,line]=profiles[id]
- return {id,job,name,title,line,skill:[a,b,c],level:1,xp:0,months:0,work:[0,0,0],milestone:''}
+export const activities={
+ support:'顧客対応',maintain:'製品の保守',debug:'不具合調査',assist:'先輩に相談',coach:'後輩を支援',
+ build:'新機能の開発',sell:'商談',refine:'設計の整理',study:'技術研究',port:'基盤移行',demo:'新製品の試作'
 }
-function market(n,rand){
- const roll=rand()
- return {extra:n>3&&roll<.28?10:0,request:n>2&&roll>.62,leads:Math.floor(rand()*13)-6}
+export const signs=['コピペスライム','属人化ファントム','スパゲッティヒドラ','レガシーゴーレム','バグワーム']
+export const reasons=['帳票を一社ずつ修正','担当者に質問が集中','他の機能も連鎖して改修','旧基盤の互換対応','出荷後の不具合を調査']
+const fixes=['帳票を共通化','設計の手引きを共有','機能を分離','互換処理を整理','自動テストを整備']
+const names=['新生薬品','三和精機','みなと電鉄','藤田印刷','城南不動産','朝日自動車','夕凪通信','白波電工','双葉商事','大和楽器','西町珈琲','水野物流']
+const sum=(list,fn)=>list.reduce((a,v)=>a+fn(v),0)
+const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
+const employee=id=>({id,name:profiles[id][0],months:0,craft:0,credit:0})
+export const revenue=s=>sum(s.clients,c=>c.fee)
+export const expenses=s=>29+sum(s.staff,p=>30+Math.floor(p.months/8)*2)+Math.max(0,s.clients.length-3)*4
+export const product=s=>s.launched?'ひとふで Cloud':'ひとふで'
+export const ready=s=>s.launched||s.migration>=100
+export const available=s=>s.month<=deadline||ready(s)
+function market(n,random){
+ return {rush:n>2&&random()<.28,lead:random(),price:Math.floor(random()*9)}
 }
 export function start(random=Math.random){
- return {month:1,cash:260,staff:[recruit(0),recruit(1),recruit(3,2)],
-  clients:[{name:'東西食品',fee:31},{name:'青葉出版',fee:30},{name:'丸山物流',fee:32}],
-  assets:[],progress:0,improvements:projects.map(()=>0),issues:[],unlocked:false,
-  stress:0,orders:0,miss:0,requests:0,bonusWork:0,outlook:market(1,random),profits:[],
-  history:[],timeline:[{month:1,kind:'start',title:'3人で創業',text:'田中のノートから、請求ソフト「ひとふで」が始まった。',id:0}],
-  end:'',peak:3,renewals:0}
+ return {month:1,cash:125,policy:0,staff:[0,1,3].map(employee),assets:[],progress:0,clients:[31,30,32].map((fee,i)=>({name:['東西食品','青葉出版','丸山物流'][i],fee})),
+  serial:0,stress:0,orders:0,structures:[0,0,0,0,0],miss:0,shared:false,tests:false,modular:false,
+  migration:0,research:0,prototype:0,offered:false,launched:0,lostAtCutoff:0,
+  market:market(1,random),history:[],timeline:[{month:1,kind:'start',title:'社員3人で創業',text:'月末の店長を早く帰したい。田中のノートから請求ソフト「ひとふで」が始まった。',id:0}],end:''}
 }
-export function hire(s,id){
- if(s.end||s.staff.length>=7||s.cash<=52||!profiles[id]||[0,1,3].includes(id)||s.staff.some(p=>p.id===id))return false
- const p=recruit(id,id===5?2:0)
- s.staff.push(p)
- s.cash-=52
- s.timeline.push({month:s.month,kind:'hire',title:p.name+'が入社',text:p.line,id})
- return true
-}
-export const done=(s,i)=>s.improvements[i]>=projects[i][1]
-export const incident=(s,i)=>s.issues.find(x=>x.id===i)?.severity||0
-const owns=(s,id)=>s.assets.filter(a=>a.owner===id)
-function dependencies(s){
- const n=s.assets.length
- const lead=s.assets.map(a=>a.owner).sort((a,b)=>owns(s,b).length-owns(s,a).length)[0]
- return {lead,count:owns(s,lead).length,n}
-}
-// Risks surface only when the environment actually exercises the design.
-function problems(s,n){
- const d=dependencies(s)
- const raw=[
-  d.n&&s.requests>=3?Math.min(3,Math.floor((s.requests-1)/2)):0,
-  n>=7&&d.count>=2?Math.min(3,d.count-1+Number(n>=17)):0,
-  d.n>=3&&s.clients.length>=6?Math.min(3,d.n-2):0,
-  d.n&&n>=11?Math.min(3,1+Math.floor((n-11)/3)):0,
-  d.n>=2&&n>=6&&s.requests>=3?Math.min(3,1+Math.floor((s.requests-3)/3)):0
+export function issues(s){
+ const n=s.month,age=s.launched?n-s.launched:n
+ const [copies,silo,links,compat,bugs]=s.structures
+ const impact=[
+   s.clients.length>=5?copies:0,
+   n>=6||s.staff.length>3?silo:0,
+   s.assets.length>=3?links:0,
+   !ready(s)&&n>=10&&n<=deadline?compat+Math.floor((n-9)/4):0,
+   age>=4&&s.clients.length>=4?bugs:0
  ]
- return raw.flatMap((severity,id)=>severity&&!done(s,id)?[{id,severity}]:[])
+ return impact.flatMap((v,id)=>v<3?[]:[{id,severity:Math.min(3,Math.floor(v/3)),days:Math.min(18,Math.ceil(v*1.5))}])
 }
-const names=['新生薬品','三和精機','みなと電鉄','藤田印刷','城南不動産','朝日自動車','夕凪通信','白波電工','双葉商事','大和楽器','西町珈琲','水野物流']
-export function preview(s){
- const n=s.month
- if(!s.unlocked)return s.assets.length?'既存のお客様から帳票の相談':'最初の目標は「一括請求」の完成'
- if(n<=9)return '1年9月　全国チェーンの導入審査'
- if(n<=14)return '2年2月　旧基盤のサポート終了'
- if(n<=19)return '2年7月　田中 誠の定年退職'
- if(n<=22)return '2年10月　共同開発の提案会'
- return '2年12月　創業から2年間を振り返る'
+const skill=(id,i)=>profiles[id][i+2]
+function weight(p,kind){
+ if(kind==='coach')return p.months
+ if(kind==='assist')return -p.months
+ if(kind==='support')return skill(p.id,2)
+ if(kind==='debug')return skill(p.id,1)
+ return skill(p.id,0)
 }
+// Each employee has twenty days. Required work is booked first, with newcomers
+// needing a mentor until the team has documented its design.
 export function forecast(s){
- const n=s.month,features=s.assets.length
- const dev=s.staff.filter(p=>p.job===0)
- const team=s.unlocked?s.staff.filter(p=>p.job===1):[]
- const sales=s.staff.filter(p=>p.job===2)
- const active=s.issues
- const effort=total(active,x=>x.severity*[2,2,3,3,2][x.id])
- const base=s.clients.length*5+features*2
- const need=base+effort+s.bonusWork+s.outlook.extra
- const outage=n===14&&features&&!done(s,3)
- const orphan=n===19&&owns(s,0).length&&!done(s,1)
- const stop=!!(outage||orphan)
- const care=stop?0:total(dev,p=>p.skill[0])
- const gap=Math.max(0,need-care)
- const risk=Math.max(0,Math.min(100,s.stress+(gap?Math.ceil(92*gap/need)+8:-28)))
- const loss=risk>=100&&s.clients.length?s.clients[0].fee:0
- const income=sumFees(s)
- const wage=total(s.staff,p=>30+(p.level-1)*2)
- const emergency=(outage?60:0)+(orphan?35:0)
- const hosting=Math.max(0,s.clients.length-3)*4
- const cost=25+wage+emergency+hosting
- const feature=roadmap[features]
- const newWork=feature?Math.max(0,care-need):0
- const ships=!!feature&&newWork+s.progress>=feature[2]
- const points=total(sales,p=>p.skill[2])
- const quality=Number(done(s,4))*9+Number(done(s,0))*6-incident(s,4)*6
- const chance=!sales.length?0:n===1&&ships?100:Math.max(5,Math.min(98,Math.round(78*(1-Math.exp(-points/26)))+s.outlook.leads+features*3+quality+10*s.miss-(gap?20:0)))
- const gates=['',dev.length?'':'開発担当と一緒に作業',features>=2?'':'2機能目の公開後',n>=9?'':'1年9月に新基盤公開','']
- const gains=projects.map(([,limit,experts],i)=>{
-   if(gates[i]||!features||done(s,i))return 0
-   const value=total(team,p=>p.skill[1]*(experts.includes(p.id)?1.45:1))
-   return Math.min(limit-s.improvements[i],Math.round(value))
- })
- return {gates,dev,team,sales,effort,need,care,gap,stop,outage,orphan,risk,income,cost,wage,hosting,emergency,loss,net:income-cost-loss,feature,newWork,ships,chance,gains}
+ const issuesNow=issues(s),n=s.month,policy=s.policy
+ const people=s.staff.map(p=>({...p,left:20,days:{},free:0}))
+ const capacity=people.length*20
+ const newcomers=people.filter(p=>p.months<3&&p.id!==0&&p.id!==1&&p.id!==3)
+ const mentoring=s.shared?0:newcomers.length*5
+ const normal=s.clients.length*3+s.assets.length*3+(s.market.rush?7:0)+s.orders*4+mentoring
+ const extra=sum(issuesNow,i=>i.days)
+ // A little protected time is possible only by delaying some requests.
+ const reserve=[.06,.02,.18,.065][policy]
+ let remaining=capacity-Math.round(capacity*reserve)
+ function assign(p,kind,days){
+   if(!days)return
+   p.days[kind]=(p.days[kind]||0)+days
+   p.left-=days
+ }
+ function cover(kind,days){
+   const queue=people.filter(p=>kind==="assist"?newcomers.includes(p):kind==="coach"?!newcomers.includes(p):true).sort((a,b)=>weight(b,kind)-weight(a,kind))
+   let used=0
+   while(used<days&&remaining>0){
+     const p=queue.filter(p=>p.left>0).sort((a,b)=>b.left-a.left+(weight(b,kind)-weight(a,kind))*.2)[0]
+     if(!p)break
+     const chunk=Math.min(days-used,p.left,remaining,4)
+     assign(p,kind,chunk)
+     used+=chunk;remaining-=chunk
+   }
+   return used
+ }
+ const debt=cover('debug',extra)
+ let upkeep=cover('assist',Math.ceil(mentoring*.6))+cover('coach',Math.floor(mentoring*.4))
+ upkeep+=cover('support',s.clients.length*2)
+ upkeep+=cover('maintain',normal-mentoring-s.clients.length*2)
+ const free=capacity-upkeep-debt,gap=normal+extra-upkeep-debt
+ const work={build:0,sell:0,refine:0,study:0,port:0,demo:0}
+ const autonomy=[.48,.08,1,.76][policy]
+ const raw=sum(s.structures,x=>x)
+ const due=deadline-n
+ const feature=s.assets.length<roadmap.length
+ // Separate bids for each block allow a developer to respond to a customer
+ // and still try an idea. The value of another salesperson diminishes quickly.
+ for(const p of people){
+   p.free=p.left
+   while(p.left>0){
+     const dev=skill(p.id,0),tech=skill(p.id,1),sales=skill(p.id,2)
+     const curious=tech*autonomy
+     const urgency=s.cash<72?15:0
+     const bids={
+       sell:sales+[12,19,-12,-10][policy]+urgency+(revenue(s)<expenses(s)?8:0)-work.sell*2.4,
+       build:feature?dev+[10,14,0,2][policy]-work.build*.53:-Infinity,
+       refine:raw&&s.assets.length?curious+autonomy*(10+Math.min(21,extra+raw/3))-work.refine*1.55:-Infinity,
+       study:s.assets.length&&s.research<100?curious+autonomy*12-work.study*1.65:-Infinity,
+       demo:s.research>=55&&s.modular&&!s.offered?curious+autonomy*21-work.demo*1.6:-Infinity,
+       port:!ready(s)&&n>=10?curious+[1,-6,7,21][policy]+Math.max(0,9-due)*2+(due<0?70:0)-work.port*.86:-Infinity
+     }
+     if((policy===2||policy===3)&&free<capacity*.35&&revenue(s)>expenses(s)+25)bids.sell=-5
+     if(!s.assets.length&&p.id===0)bids.build+=20
+     if(!s.shared&&newcomers.includes(p))bids.build*=.53
+     if(!available(s)){bids.sell=-Infinity;bids.build=-Infinity}
+     const kind=Object.keys(bids).sort((a,b)=>bids[b]-bids[a])[0]
+     const chunk=Math.min(5,p.left)
+     assign(p,kind,chunk);work[kind]+=chunk
+   }
+   p.action=Object.keys(p.days).sort((a,b)=>p.days[b]-p.days[a])[0]
+ }
+ const output=(kind,idx)=>Math.round(sum(people,p=>(p.days[kind]||0)*(.48+skill(p.id,idx)/36+Math.min(.15,p.months*.007))))
+ const build=Math.round(output('build',0)*(policy===1?1.48:1))
+ const sales=output('sell',2)
+ const rate=!sales||!available(s)?0:clamp(Math.round(1+sales*3.1+s.assets.length*2+(policy===1?17:policy===2?-12:policy===3?-7:0)+(s.tests?6:0)-gap*2+s.miss*6),5,97)
+ const risk=clamp(s.stress+(gap?10+gap:-24),0,100)
+ return {people,capacity,upkeep,debt,normal,extra,free,gap,work,build,rate,risk,issues:issuesNow,
+  refine:output('refine',1),study:output('study',1),demo:output('demo',1),port:output('port',1)}
+}
+function record(s,kind,title,text,id=0){
+ const entry={month:s.month,kind,title,text,id}
+ if(!['daily','busy'].includes(kind))s.timeline.push(entry)
+ return entry
+}
+export function invest(s){
+ if(!s.offered||s.launched||s.cash<=investment||s.end)return false
+ s.cash-=investment
+ s.launched=s.month
+ s.migration=100
+ // Product cutover carries client contracts and parts of the old design.
+ s.structures=s.structures.map((v,i)=>i===3?0:Math.floor(v/3)+(s.policy===1?4:0))
+ s.launchPressure=s.policy===1
+ record(s,'launch','ひとふで Cloud を事業化','既存の請求データを移し、全契約を引き継ぎました。',1)
+ return true
 }
 export function advance(s,random=Math.random){
  if(s.end)return
  const f=forecast(s),n=s.month
- const r={month:n,events:[],balance:s.cash,cost:f.cost,need:f.need,care:f.care,seller:f.sales[0]?.id,
-   before:s.issues,team:f.team.map(p=>p.id),stop:f.stop}
- function record(kind,title,text,id,important=true){
-   const entry={month:n,kind,title,text,id}
-   r.events.push(entry)
-   if(important)s.timeline.push(entry)
-   return entry
- }
- const lead=f.dev.slice().sort((a,b)=>b.skill[0]-a.skill[0])[0]
- const ref=f.team.slice().sort((a,b)=>b.skill[1]-a.skill[1])[0]
- const sales=f.sales.slice().sort((a,b)=>b.skill[2]-a.skill[2])[0]
- const first=s.assets[0]
- const expert=first?.owner??0
- const feeRoll=random(),wonRoll=random()
- const prior=s.assets.length
- // External decisions use what was ready when the month opened.
- if(n===6&&first)record('notice','北斗ストアから打診','9月に審査。導入5社、共通帳票、営業担当が必要です。',3)
- if(n===9){
-   record('notice','新しい基盤が公開','旧版は来年2月で終了。今から並行して移せます。',1)
-   if(first&&done(s,0)&&s.clients.length>=5&&sales){
-    r.special={name:'北斗ストア',fee:49}
-    record('enterprise','北斗ストア、全店導入へ','あの一括請求が使えます。来月には全店に届けます！',sales.id)
-   }else record('miss','全国チェーンの相談を逃す',!first?'まだ一括請求をお見せできないんです。':!done(s,0)?'一括請求を全店分書き直すと半年。先方は来月が期限でした。':!sales?'提案書を持って行ける人がいませんでした。':'導入実績が5社に届きませんでした。',expert)
- }
- if(n===14&&first){
-   if(f.outage)record('halt','旧基盤のサポート終了','更新作業で今月の開発は止まります。緊急費60万円です。',1)
-   else record('avert','旧基盤の最終日','先月までに切り替えたので、いつも通り出荷できます！',1)
- }
- if(n===16)record('notice','田中の引き出し',done(s,1)?'7月で定年だよ。あの設計ノート、もう僕よりずっと詳しいな。':'7月で定年だよ。僕しか知らない手順、今のうちに書いておこうか。',0)
- if(n===20)record('notice','銀行からの相談','10月に試作を。4機能、処理分離、自動テストと開発担当が必要です。',1)
- if(n===19){
-   const successor=s.staff.filter(p=>p.id!==0).sort((a,b)=>b.work[0]+b.work[1]-a.work[0]-a.work[1])[0]
-   if(f.orphan)record('halt','田中が退職。机に残った手帳','「'+owns(s,0)[0].name+'」を直せる人がいません。今月は読み解くだけで精いっぱいです。',successor.id)
-   else{
-     record('farewell','田中 誠の送別会',owns(s,0).length?'引き継ぎは完了。'+successor.name+'さん、あとは任せたよ。':'創業の頃より、ずいぶん賑やかになったなあ。',0)
-     successor.skill[0]+=4
-   }
-   r.retired=true
- }
- if(n===22){
-   if(first&&done(s,2)&&done(s,4)&&prior>=4&&f.dev.length){
-    s.spinoff=true
-    r.special={name:'港町信用金庫',fee:55}
-    record('spinoff','姉妹製品「ひとふで集金」誕生','創業時の一括請求を再利用できたから、銀行向けの試作がもう動きます！',lead.id)
-   }else record('miss','共同開発は見送り',prior<4?'連携に必要な機能がまだ足りません。':!done(s,2)?'一括請求を切り離したら、本体まで止まりました。':!done(s,4)?'銀行の品質審査に必要なテストがありません。':'試作を担当できる社員がいません。',1)
- }
- if(f.ships){
-   const [name,text,price]=f.feature
-   s.progress=s.progress+f.newWork-price
-   s.assets.push({owner:lead.id,name,month:n,teamSize:s.staff.length})
-   record('release',name+'をリリース',(s.clients[0]?.name||'試用担当')+'「'+text+'」',lead.id)
- }else s.progress+=f.newWork
- for(const [i,gain] of f.gains.entries()){
-   if(!gain)continue
-   s.improvements[i]+=gain
-   if(done(s,i)){
-    record('improve',projects[i][0]+'が完了',projects[i][2],ref.id)
-    s.renewals++
-   }
- }
- if(n%4===0&&prior>=2&&s.clients.length>=5&&s.requests>=3){
-   if(done(s,4))record('avert','締め日の朝','自動テストが二重請求を発見。お客様に届く前に直せました。',1)
-   else{
-    r.cost+=24
-    record('incident','二重請求の問い合わせ','帳票の変更が入金照合にまで響いていました。返金対応に24万円。',1)
-   }
- }
- s.stress=f.risk
- if(f.loss){
-   const client=s.clients.shift()
-   record('churn',client.name+'が解約','「もうひと月待つ余裕がなくて……」 月額−'+client.fee+'万円',3)
-   s.stress=54
- }
- if(wonRoll*100<f.chance){
-   const i=s.orders++
-   r.deal={name:names[i%names.length]+(i>=names.length?' '+(1+Math.floor(i/names.length)):''),
-     fee:16+Math.floor(feeRoll*9)+Math.min(8,s.assets.length)+Number(done(s,4))*3}
-   s.clients.push(r.deal)
-   s.miss=0
-   if(i===0||s.clients.length===8)record('customer',r.deal.name+'と契約',i===0?'創業後、初めての注文書です！':'お客様が8社に。支店向けの相談も届いています。',sales.id)
- }else if(sales)s.miss++
- if(r.special)s.clients.push(r.special)
- s.peak=Math.max(s.peak,s.clients.length)
- const request=s.assets.length&&((sales&&s.outlook.request)||r.deal||n===3)
- if(request){
-   s.requests++
-   r.request=done(s,0)?'書式変更は共通設定で対応。':'来月は専用の帳票もほしいそうです。'
- }
- s.bonusWork=(r.deal?6:0)+(r.special?10:0)+(request&&!done(s,0)?6:0)
- s.issues=problems(s,n)
- for(const issue of s.issues){
-   if(!r.before.some(x=>x.id===issue.id)){
-    if(!s.unlocked)r.first=issue.id
-    s.unlocked=true
-    record('issue',signs[issue.id]+'が現れた',causes[issue.id],issue.id===1?dependencies(s).lead:1)
+ const r={month:n,policy:s.policy,people:f.people,issues:f.issues,capacity:f.capacity,free:f.free,upkeep:f.upkeep,debt:f.debt,events:[],cost:expenses(s)}
+ const emit=(...args)=>r.events.push(record(s,...args))
+ const leader=k=>f.people.slice().sort((a,b)=>(b.days[k]||0)-(a.days[k]||0))[0].id
+ const before=ready(s)
+ if(n===1)emit('startWork','最初の月末','店長さんを早く帰せるように、まず一括請求を作っています。',0)
+ s.orders=0
+ if(n===6||n===12||n===18||n===22)if(!before)emit('notice','旧基盤は2年12月末で終了','移行か新製品の提供が間に合わないと、全契約を失います。',1)
+ if(n===10&&!before)emit('notice','移行ツール公開','互換性の調査に取り掛かれます。',1)
+ if(f.refine){
+   const priority=[...Array(5).keys()].sort((a,b)=>s.structures[b]-s.structures[a])
+   let budget=f.refine
+   for(const id of priority){
+     const delta=Math.min(s.structures[id],budget/4)
+     s.structures[id]=Math.max(0,s.structures[id]-delta)
+     budget-=delta*4
+     if(budget<.01)break
    }
  }
  for(const p of s.staff){
+   const a=f.people.find(v=>v.id===p.id)
    p.months++
-   if(p.job===0&&f.stop||p.job===1&&!f.gains.some(Boolean))continue
-   p.work[p.job]++
-   if(++p.xp>=3){
-     p.level++
-     p.xp=0
-     p.skill=p.skill.map((v,j)=>v+(j===p.job?3:1))
-     if(p.level===3){
-       p.milestone=jobs[p.job]+'の中心に'
-       record('mentor',p.name+'が'+p.milestone,'今度は私が新人に教える番ですね。',p.id)
-     }else record('level',p.name+' Lv.'+p.level,jobs[p.job]+' ＋3',p.id,false)
-   }
+   p.craft+=a.days.refine||0
+   p.credit+=a.days.build||0
+   if(p.months===6&&p.id!==0&&p.id!==1&&p.id!==3)emit('mentor',p.name+'、入社半年',s.shared?'今度は私が新人に教えます！':'また田中さんの時間をもらってしまった。',p.id)
  }
- if(r.retired)s.staff=s.staff.filter(p=>p.id!==0)
- r.income=sumFees(s)
+ const effort=sum(s.staff,p=>p.craft)
+ if(effort>=20&&!s.shared){s.shared=true;emit('improve','設計ノートが完成','これで新人も先輩を待たずに直せます。',leader('refine'))}
+ if(effort>=38&&!s.tests){s.tests=true;emit('improve','自動テストが稼働','百通りの請求書を、帰る前に確認できます。',leader('refine'))}
+ if(effort>=54&&!s.modular){s.modular=true;emit('improve','請求処理を部品に分離','あの一括請求を、別の製品でも使えます。',leader('refine'))}
+ s.research=Math.min(100,s.research+f.study)
+ if(!before&&n>=10){
+   s.migration=Math.min(100,s.migration+f.port*(s.research>=55?1.15:.78))
+   if(ready(s)){s.structures[3]=0;emit('migrate','基盤の移行完了','請求履歴を丸ごと移せました。契約はそのまま続きます。',leader('port'))}
+ }
+ if(!s.offered)s.prototype+=f.demo
+ if(!s.offered&&s.prototype>=48){
+   s.offered=true
+   emit('proposal','社員からの事業化提案','空いた時間に作った「ひとふで Cloud」です。今の契約も移せます。',leader('demo'))
+ }
+ const feature=roadmap[s.assets.length]
+ s.progress+=f.build
+ if(feature&&s.progress>=feature[2]){
+   const owner=leader('build')
+   s.assets.push({name:feature[0],month:n,owner})
+   s.progress-=feature[2]
+   emit('release',feature[0]+'を公開',feature[1],owner)
+   const fast=s.policy===1
+   s.structures[1]+=s.shared ? .3 :s.assets.filter(a=>a.owner===owner).length
+   s.structures[2]+=fast?(s.modular?2:4):s.modular ? .4 : 2
+   s.structures[4]+=fast?(s.tests?1.5:3):s.tests ? .3 : 1
+ }
+ s.stress=f.risk
+ if(s.stress>=100&&s.clients.length){
+   const lost=s.clients.shift()
+   s.stress=45
+   emit('churn',lost.name+'が解約','お問い合わせの返事が間に合いませんでした。',3)
+ }
+ if(s.market.lead*100<f.rate){
+   const i=s.serial++
+   const name=names[i%names.length]+(i>=names.length?Math.floor(i/names.length)+1:'')
+   const fee=16+s.market.price+Math.min(8,s.assets.length)+(s.launched?4:0)
+   s.clients.push({name,fee})
+   s.miss=0;s.orders=1
+   r.deal={name,fee}
+   emit('customer',name+'と契約','月額'+fee+'万円。来月は導入の立ち会いです。',leader('sell'))
+   s.structures[0]+=s.policy===1?(s.modular?1.4:2):s.modular ? .35 : 1
+ }else if(f.rate)s.miss++
+ if(!ready(s)&&n>=6&&n<=deadline)s.structures[3]+=.4
+ if(s.history.length&&s.history.at(-1).free<15&&r.free>=25){
+   emit('open','久しぶりに空いた午後','手が空いたのは何か月ぶりだろう。机の奥の企画書を出しました。',1)
+ }
+ if(n===deadline&&!ready(s)){
+   s.lostAtCutoff=s.clients.length
+   s.clients=[];s.orders=0
+   emit('cutoff','旧基盤の提供終了','提供できなくなったひとふでの契約を'+s.lostAtCutoff+'社分失いました。',0)
+ }
+ r.income=revenue(s)
  r.net=r.income-r.cost
  s.cash+=r.net
- s.profits.push(r.net)
- if(n===12&&first)record('anniversary','創業一周年',first.name+'を作った日、社員はまだ'+(first.teamSize||3)+'人でした。今は'+s.clients.length+'社が使っています。',expert)
- if(!r.events.some(e=>e.kind!=='level'))record('daily',r.deal?'新しい注文書':ref&&f.gains.some(Boolean)?'設計を整理中':f.gap?'納期の相談':'オフィスの片隅で',r.request||(ref&&f.gains.some(Boolean)?ref.line:null)||(f.gap?'手が回りません。次の納期を相談します。':lead?.line||sales?.line||'今月もお疲れさまでした。'),(ref||lead||sales)?.id,false)
- s.history.unshift(r)
- s.month++
- s.outlook=market(s.month,random)
+ if(s.staff.length<7&&s.cash>110&&s.clients.length>=s.staff.length+2&&(r.net>=[35,47,46,36][s.policy]||s.cash>275&&f.free<20)){
+   const p=employee([2,4,6,5][s.staff.length-3])
+   s.staff.push(p)
+   r.cost+=40;r.net-=40;s.cash-=40
+   emit('hire',p.name+'が入社','採用費40万円。'+p.name.split(' ')[0]+'です。'+profiles[p.id][5],p.id)
+ }
+ if(!r.events.length){
+   const key=Object.keys(f.work).sort((a,b)=>f.work[b]-f.work[a])[0]
+   const texts={refine:'似た処理を一つにまとめています。',study:'新しい環境で古い帳票を読み込めました。',demo:'昼休みに描いた画面を動かしています。',sell:'提案書を持って、もう一度伺ってきます。',port:'請求履歴の移し替えを検証しています。',build:'次の機能に向けて、試しに動かしています。'}
+   if(f.free<10)emit('busy','また来月に','問い合わせの返事だけで、一日が終わってしまった。',leader('support'))
+   else emit('daily',activities[key],texts[key],leader(key))
+ }
+ const after=issues({...s,month:n+1})
+ for(const issue of after)if(!f.issues.some(i=>i.id===issue.id))emit('issue',signs[issue.id]+'が出現',reasons[issue.id]+'する時間が増えました。',1)
+ for(const issue of f.issues)if(!after.some(i=>i.id===issue.id)&&s.structures[issue.id]<3&&f.refine&&issue.id!==3)emit('improve',fixes[issue.id],'来月は別のことを試せそうです。',leader('refine'))
+ r.after=after
+ r.clients=s.clients.length
+ r.staff=s.staff.length
+ r.cash=s.cash
+ s.history.push(r)
  if(s.cash<=0)s.end='lost'
- else if(n===term)s.end=s.clients.length>=7&&s.assets.length>=3&&s.profits.slice(-3).every(v=>v>0)&&s.stress<70?'won':'survived'
+ else if(n===term)s.end=s.clients.length>=7&&s.history.slice(-3).every(v=>v.net>0)&&f.free/f.capacity>=.2?'won':'survived'
+ s.month++
+ s.market=market(s.month,random)
  return r
 }

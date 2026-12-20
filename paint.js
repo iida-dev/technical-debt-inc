@@ -1,4 +1,4 @@
-import {profiles} from './guild.mjs'
+import {activities} from './guild.mjs'
 // The stage is drawn on a fixed pixel grid. All sprites share a dark outline.
 const ink='#211b39',cream='#fff2be',gold='#ffbc46',ice='#8cfff0'
 let c
@@ -125,13 +125,13 @@ function office(){
  box(197,60,23,42,ink);box(199,62,19,38,'#c5cde3')
  box(201,64,15,12,'#59aff1');box(202,78,12,12,ink);box(205,83,6,6,cream)
 }
-function desk(x,y,job,t){
+function desk(x,y,job,t,typing){
  box(x-18,y,37,14,ink);box(x-16,y+2,33,11,'#8d5770')
  box(x-19,y-2,39,5,'#ffc887');box(x-19,y+2,39,2,'#d37c59')
  box(x+2,y-13,16,12,ink);box(x+3,y-12,14,9,'#2c3961')
  for(let i=0;i<3;i++)box(x+4,y-11+i*3,4+(Math.floor(t*7)+i*3)%8,1,['#e5a5ff',ice,gold][job])
  box(x+8,y-1,4,2,ink);box(x-10,y-1,11,2,'#505272')
- box(x-8,y-3+Math.sin(t*15),4,3,'#ffe2be');box(x-2,y-3+Math.cos(t*15),4,3,'#ffe2be')
+ if(typing){box(x-8,y-3+Math.sin(t*15),4,3,'#ffe2be');box(x-2,y-3+Math.cos(t*15),4,3,'#ffe2be')}
  box(x-16,y-6,5,6,cream);box(x-16,y-6,5,1,'#894b3d')
 }
 function monster(m,x,y,t,scale){
@@ -232,82 +232,153 @@ function label(x,y,msg,color=cream,size=12){
  c.strokeText(msg,x,y);c.fillText(msg,x,y)
 }
 const clamp=x=>Math.min(1,Math.max(0,x))
-const happy=['release','enterprise','spinoff','improve','farewell','avert','mentor','customer']
-const worry=['issue','miss','incident','halt','churn']
-function dashboard(s,t){
- box(262,61,98,58,ink);box(265,64,92,52,'#18385c')
- for(const x of [270,351]){box(x,119,3,9,ink);box(x-3,127,9,3,ink)}
- label(311,78,'ひとふで',ice,11)
- for(let i=0;i<8;i++){
-   box(270+i*10,86,8,9,i<s.assets.length?'#40ba9a':'#355180')
-   if(i<s.assets.length)star(274+i*10,90,1)
+function floor(){
+ for(let j=0;j<10;j++)for(let i=0;i<15;i++)box(i*30-j%2*15,151+j*14,29,13,(i+j)%2?'#8495bc':'#94a5ca')
+ box(0,250,384,20,ink)
+ box(0,250,384,4,'#536487')
+ for(let i=0;i<22;i++)box(i*18,256,16,14,'#333c64')
+ for(const [x,y] of [[14,217],[222,227],[366,146],[368,231]]){
+  disk(x,y,12,3,'#535686')
+  box(x-7,y-12,15,13,ink);box(x-6,y-11,13,10,'#e69861')
+  for(let i=-2;i<=2;i++)disk(x+i*4,y-22+i*i,5,10,i%2?'#248875':'#55d68a')
+  box(x,y-28,2,14,'#80d872')
  }
- label(311,109,'CLIENTS '+s.clients.length,cream,9)
- if(s.clients.length>=7){
-  box(231,107,16,17,'#bc7044')
-  for(let i=-2;i<=2;i++)disk(239+i*3,99+i*i,4,9,i%2?'#48bf85':'#26746b')
+ // The research corner, with a second monitor and a wheeled whiteboard.
+ box(280,98,77,39,ink);box(282,100,73,35,'#386393')
+ box(286,104,65,26,'#273856')
+ for(const x of [283,353])box(x,137,3,9,ink)
+ box(272,148,84,11,ink);box(274,149,80,6,'#ffca8c')
+ for(const x of [278,349])box(x,159,4,11,'#593b58')
+ // Meeting area
+ box(241,183,113,57,'#546597');box(243,185,109,53,'#577dad')
+ for(const x of [271,314])for(const y of [183,221]){
+   box(x,y,16,12,ink);box(x+1,y+2,14,8,'#46a7ac')
  }
- if(s.spinoff)star(350,71,3+Math.round(Math.cos(t*4)),gold)
+ box(255,200,86,24,'#543b4c');box(255,195,86,23,ink)
+ box(257,197,82,18,'#e59768');box(258,197,80,3,'#ffd298')
+ box(290,201,12,10,cream);box(292,202,8,2,'#6a9dd2')
+ box(317,200,6,7,cream);box(317,200,6,2,'#845472')
+ for(const x of [5,28]){
+   box(x,94,20,13,ink)
+   box(x+1,95,18,9,'#425078')
+ }
 }
-function problems(before,after,k,t){
- const slots=[[207,103],[162,100],[99,119],[27,97],[259,130]]
- for(let id=0;id<slots.length;id++){
-  const start=before.find(i=>i.id===id)?.severity||0
-  const end=after.find(i=>i.id===id)?.severity||0
-  const size=start+(end-start)*k
-  if(!size)continue
-  const [x,y]=slots[id]
-  const severity=Math.ceil(size)
-  monster({id,severity},x,y,t,size/severity)
-  if(start!==end&&k>0&&k<1)for(let i=0;i<8;i++)star(x+Math.cos(i*2)*k*33,y-20+Math.sin(i*2)*k*22,2,end>start?'#fe7777':ice)
- }
+const backdrop=document.createElement('canvas')
+backdrop.width=384;backdrop.height=264
+c=backdrop.getContext('2d')
+box(0,0,384,264,ink)
+c.drawImage(scenery,0,0)
+floor()
+const positions=[[43,136],[109,136],[176,136],[241,136],[43,204],[109,204],[176,204]]
+function chair(x,y){
+ disk(x,y+16,26,5,'#53628b')
+ box(x-13,y-19,19,20,ink);box(x-12,y-17,17,17,'#416282')
 }
-export function draw(canvas,s,t,animation){
+function workstation(x,y,kind,t,typing){
+ c.save()
+ c.translate(x,y)
+ c.scale(1.24,1.14)
+ desk(0,0,kind==='sell'?2:['study','refine','demo','port'].includes(kind)?1:0,t,typing)
+ c.restore()
+}
+const meetings={sell:[273,193],study:[304,148],demo:[329,147],coach:[53,121],assist:[82,119],port:[27,102],refine:[149,99],debug:[29,103]}
+const slot=[[203,139],[64,136],[138,198],[29,99],[111,126]]
+function worker(p,i,t,position,activity,progress,offset){
+ const [x,y]=position
+ const destination=meetings[activity]||position
+ const v=progress*progress*(3-2*progress)
+ const xx=x+(destination[0]-x+offset)*v
+ const yy=y+(destination[1]-y)*v
+ const bob=progress>0&&progress<1?Math.abs(Math.sin(t*14))*3:0
+ disk(xx,yy,11,3,'#475276')
+ person(p.id,xx,yy-bob,t,1.52,false,activity==='debug')
+ if(activity==='assist'&&v>.9)label(xx,yy-36,'？',gold)
+ if(activity==='debug'&&v>.9)label(xx,yy-36,'！','#ff897f')
+ if(['study','demo','refine'].includes(activity)&&v>.85)star(xx+12,yy-28,2+Math.round(Math.sin(t*6)),gold)
+ if(activity==='support'){
+   box(xx+9,yy-21,4,10,ink)
+   if(Math.sin(t*5)>0)label(xx+12,yy-28,'…')
+ }
+ return [xx,yy]
+}
+export function draw(canvas,s,plan,t,animation){
  c=canvas.getContext('2d')
  const r=animation?.result
  const elapsed=r?t-animation.time:0
- const event=r?.events.find(e=>['enterprise','spinoff','halt','miss','farewell','issue','incident','avert'].includes(e.kind))||r?.events[0]
- const featured=r&&elapsed>.83
- const farewell=featured&&event.kind==='farewell'
- const ok=featured&&happy.includes(event.kind),sad=featured&&worry.includes(event.kind)
- const workers=animation?.staff||s.staff
- c.drawImage(scenery,0,0)
- dashboard(s,t)
- for(const [i,p] of workers.entries()){
-   const x=25+i%4*46+(i>=4?23:0),y=i<4?(workers.length>4?91:108):129
-   const waving=farewell||ok&&p.id===event.id
-   const jump=waving?Math.abs(Math.sin(t*9))*5:0
-   if(!farewell){
-     person(p.id,x-5,y-jump,t,1.45,waving,sad)
-     if(sad)label(x,y-34,'…',cream)
+ if(s.end&&!r)plan=s.history.at(-1)
+ const people=plan.people
+ const preview=!r
+ const moment=elapsed>1.6
+ c.drawImage(backdrop,0,0)
+ label(318,115,s.launched?'CLOUD':'ひとふで',ice,10)
+ for(let i=0;i<8;i++)box(292+i*7,120,6,6,i<s.assets.length?'#ffde83':'#456987')
+ for(let i=0;i<6;i++)box(10+i*6,99,3,2,Math.sin(t*3+i)>0?ice:gold)
+ if(s.offered||plan.people.some(p=>p.days.demo)){
+   box(330,132,19,15,ink);box(332,134,15,10,'#98e6fd');star(339,139,3,'#fff')
+ }
+ if(s.clients.length>7){
+  box(165,58,11,25,'#4a4872')
+  disk(170,53,8,8,gold);star(170,53,4)
+ }
+ const travel=[]
+ const activitiesNow=people.map((p,i)=>{
+   const entries=Object.entries(p.days)
+   const paired=!!(p.days.assist||p.days.coach)
+   if(paired)entries.sort(([a],[b])=>Number(['assist','coach'].includes(b))-Number(['assist','coach'].includes(a)))
+   const phase=preview?(t/8+(paired?0:i*.19))%1:clamp(elapsed/2.7)
+   let cursor=phase*20
+   for(const [name,days] of entries){
+     if(cursor<days){
+       travel[i]=clamp(Math.min(cursor,days-cursor)*5/days)
+       return name
+     }
+     cursor-=days
    }
-   desk(x,y-3,p.job,t)
-   if(r&&p.job===1&&!featured)star(x+10,y-16,1+Math.round(Math.sin(t*15)),ice)
+   travel[i]=0
+   return p.action
+ })
+ // Travel to the task, pause to work and return. Mentors meet by the lead desk.
+ const coords=[]
+ for(const [x,y] of positions.slice(0,people.length))chair(x,y)
+ for(let i=0;i<people.length;i++){
+   const p=people[i],job=activitiesNow[i]
+   const [x,y]=positions[i]
+   const count=activitiesNow.slice(0,i).filter(v=>v===job).length
+   const offset=meetings[job]?count*(meetings[job][0]>180?-23:23):0
+   coords.push(worker(p,i,t,[x-7,y],job,travel[i],offset))
+   workstation(x,y,job,t,!meetings[job]||travel[i]<.15)
  }
- problems(r?.before||s.issues,s.issues,r?clamp((elapsed-.5)*2):1,t)
- if(!r)return false
- if(!featured){
-   label(303,29,r.stop?'緊急対応':r.team.length?'設計レビュー中':'今月の開発',cream,13)
-   return false
+ const seller=activitiesNow.indexOf('sell')
+ if(seller>=0||moment&&r.deal){
+   person(7,324,194,t,1.35,!!r?.deal)
+   box(302,199,10,14,cream);box(303,202,7,1,ink)
+   if(moment&&r.deal)label(301,171,'成約！',gold)
  }
- if(farewell){
-   box(12,57,210,18,'#304675')
-   label(117,70,'田中さん、ありがとう！',cream)
-   for(const [i,p] of workers.entries())person(p.id,30+31*i,143-Math.abs(Math.sin(t*8+i))*5,t,1.7,true)
-   for(let j=0;j<7;j++)disk(35+j*5,120+Math.cos(j)*4,4,4,j%2?gold:'#ff7a9a')
- }else{
-   person(event.id,233,135-(ok?Math.abs(Math.sin(t*8))*6:0),t,1.8,ok,sad)
-   if(sad)label(234,89,'！','#ff938a',17)
-   if(event.kind==='release'||event.kind==='spinoff')label(311,53,'NEW!',gold,14)
-   if(event.kind==='enterprise'||r.deal){
-     box(248,101,20,26,ink);box(250,103,16,22,cream)
-     for(let i=0;i<4;i++)box(252,106+i*3,11,1,ink)
-     disk(260,120,3,3,'#e14951')
+ const now=plan.issues,after=r?.after||now
+ for(const [id,[x,y]] of slot.entries()){
+   const a=now.find(i=>i.id===id)?.severity||0
+   const b=after.find(i=>i.id===id)?.severity||0
+   const size=a+(b-a)*clamp((elapsed-1.25)*2)
+   if(size){
+     const n=Math.ceil(size)
+     monster({id,severity:n},x,y,t,size/n*.92)
+     if(a>b)star(x,y-20,3,ice)
    }
  }
- if(ok)for(let i=0;i<32;i++)box((i*67+Math.sin(t*5+i)*6)%384,(elapsed*49+11*i)%140,3,3,[gold,ice,'#ff7385',cream][i%4])
- box(0,5,384,39,'#101b37ed')
- label(192,19,event.title,sad?'#ffa295':gold,12)
- label(192,36,event.text.slice(0,33)+(event.text.length>33?'…':''),cream,10)
- return elapsed>2.8
+ const focus=Math.floor(t*.65)%people.length
+ if(!r){
+   const [x,y]=coords[focus]
+   const note=activities[activitiesNow[focus]]
+   const bx=Math.min(341,Math.max(43,x))
+   box(bx-40,y-53,80,15,'#14233ef2')
+   box(bx-2,y-38,5,3,'#14233e')
+   label(bx,y-42,note,cream,9)
+ }else if(moment){
+   const event=r.highlight
+   const bad=['issue','churn','cutoff','busy'].includes(event.kind)
+   if(!bad&&event.kind!=='daily')for(let i=0;i<25;i++)box((i*67+Math.sin(t*5+i)*6)%384,(elapsed*49+11*i)%235,3,3,[gold,ice,'#ff7385',cream][i%4])
+   box(17,15,350,30,'#101b37ec')
+   label(192,35,event.title,bad?'#ffa295':gold,14)
+ }
+ return r&&elapsed>=2.9
 }
