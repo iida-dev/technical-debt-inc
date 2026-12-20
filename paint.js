@@ -1,4 +1,3 @@
-import {activities} from './guild.mjs'
 // The stage is drawn on a fixed pixel grid. All sprites share a dark outline.
 const ink='#211b39',cream='#fff2be',gold='#ffbc46',ice='#8cfff0'
 let c
@@ -231,154 +230,117 @@ function label(x,y,msg,color=cream,size=12){
  c.textAlign='center';c.strokeStyle=ink;c.lineWidth=3;c.fillStyle=color
  c.strokeText(msg,x,y);c.fillText(msg,x,y)
 }
-const clamp=x=>Math.min(1,Math.max(0,x))
-function floor(){
- for(let j=0;j<10;j++)for(let i=0;i<15;i++)box(i*30-j%2*15,151+j*14,29,13,(i+j)%2?'#8495bc':'#94a5ca')
- box(0,250,384,20,ink)
- box(0,250,384,4,'#536487')
- for(let i=0;i<22;i++)box(i*18,256,16,14,'#333c64')
- for(const [x,y] of [[14,217],[222,227],[366,146],[368,231]]){
-  disk(x,y,12,3,'#535686')
-  box(x-7,y-12,15,13,ink);box(x-6,y-11,13,10,'#e69861')
-  for(let i=-2;i<=2;i++)disk(x+i*4,y-22+i*i,5,10,i%2?'#248875':'#55d68a')
-  box(x,y-28,2,14,'#80d872')
+
+// View from my desk. Beyond the screen everyone else carries on working.
+function room(t,s,r,phase,morning){
+ c.drawImage(scenery,0,0)
+ for(const [i,x] of [86,169,286].entries()){
+   disk(x,131,25,4,'#566087')
+   box(x-13,96,22,24,ink);box(x-11,98,18,22,'#3b4b73')
+   const walking=i===2?Math.sin(t*1.45)*25:0
+   const happy=i===2&&r?.sale||i===0&&r?.contract
+   person(i===2?3:i,x-6+walking,114+Math.sin(t*9)*Number(i===2)*2,t,2.05,happy,!!s.end&&s.end!=='quiet')
+   if(i!==2){
+    c.save();c.translate(x,114);c.scale(1.45,1.35);desk(0,0,i,t,true);c.restore()
+   }
+   if(r?.who===i&&phase<1)label(x,62,'▼',gold,14)
  }
- // The research corner, with a second monitor and a wheeled whiteboard.
- box(280,98,77,39,ink);box(282,100,73,35,'#386393')
- box(286,104,65,26,'#273856')
- for(const x of [283,353])box(x,137,3,9,ink)
- box(272,148,84,11,ink);box(274,149,80,6,'#ffca8c')
- for(const x of [278,349])box(x,159,4,11,'#593b58')
- // Meeting area
- box(241,183,113,57,'#546597');box(243,185,109,53,'#577dad')
- for(const x of [271,314])for(const y of [183,221]){
-   box(x,y,16,12,ink);box(x+1,y+2,14,8,'#46a7ac')
- }
- box(255,200,86,24,'#543b4c');box(255,195,86,23,ink)
- box(257,197,82,18,'#e59768');box(258,197,80,3,'#ffd298')
- box(290,201,12,10,cream);box(292,202,8,2,'#6a9dd2')
- box(317,200,6,7,cream);box(317,200,6,2,'#845472')
- for(const x of [5,28]){
-   box(x,94,20,13,ink)
-   box(x+1,95,18,9,'#425078')
+ box(249,115,74,15,ink);box(251,117,70,11,'#aa686a');box(247,112,78,6,'#ffcf91')
+ box(263,109,15,5,cream);box(307,105,8,9,ice)
+ if(s.deals)for(let i=0;i<s.deals;i++)star(257+i*11,99,4,gold)
+ const ringing=s.end?s.end==='stopped':s.queue>=4
+ if(ringing&&Math.sin(t*8)>0)label(219,55,'☎',gold,17)
+ // A small office printer. The ordinary weekly print run repeats on Monday.
+ const feed=s.end?(s.end==='quiet'||s.end==='empty'?morning:0):r?.job===0?phase:0
+ box(333,97,35,31,ink);box(335,99,31,25,'#acc5da')
+ box(337,94,27,12,ink);box(339,96,23,8,cream)
+ box(338,113,25,5,ink);box(359,108,4,2,ringing?'#fa6767':ice)
+ if(feed>0){
+   const height=Math.round(17*feed)
+   box(340,115,21,height,'#fffcea')
+   for(let j=0;j<4;j++)if(height>4*j+3)box(343,117+4*j,15-j*2,1,'#677594')
  }
 }
-const backdrop=document.createElement('canvas')
-backdrop.width=384;backdrop.height=264
-c=backdrop.getContext('2d')
-box(0,0,384,264,ink)
-c.drawImage(scenery,0,0)
-floor()
-const positions=[[43,136],[109,136],[176,136],[241,136],[43,204],[109,204],[176,204]]
-function chair(x,y){
- disk(x,y+16,26,5,'#53628b')
- box(x-13,y-19,19,20,ink);box(x-12,y-17,17,17,'#416282')
-}
-function workstation(x,y,kind,t,typing){
- c.save()
- c.translate(x,y)
- c.scale(1.24,1.14)
- desk(0,0,kind==='sell'?2:['study','refine','demo','port'].includes(kind)?1:0,t,typing)
- c.restore()
-}
-const meetings={sell:[273,193],study:[304,148],demo:[329,147],coach:[53,121],assist:[82,119],port:[27,102],refine:[149,99],debug:[29,103]}
-const slot=[[203,139],[64,136],[138,198],[29,99],[111,126]]
-function worker(p,i,t,position,activity,progress,offset){
- const [x,y]=position
- const destination=meetings[activity]||position
- const v=progress*progress*(3-2*progress)
- const xx=x+(destination[0]-x+offset)*v
- const yy=y+(destination[1]-y)*v
- const bob=progress>0&&progress<1?Math.abs(Math.sin(t*14))*3:0
- disk(xx,yy,11,3,'#475276')
- person(p.id,xx,yy-bob,t,1.52,false,activity==='debug')
- if(activity==='assist'&&v>.9)label(xx,yy-36,'？',gold)
- if(activity==='debug'&&v>.9)label(xx,yy-36,'！','#ff897f')
- if(['study','demo','refine'].includes(activity)&&v>.85)star(xx+12,yy-28,2+Math.round(Math.sin(t*6)),gold)
- if(activity==='support'){
-   box(xx+9,yy-21,4,10,ink)
-   if(Math.sin(t*5)>0)label(xx+12,yy-28,'…')
+function wire(x,i,n,t,phase,old){
+ const count=Math.min(12,Math.max(n,old))
+ for(let j=0;j<count;j++){
+   const entering=j>=old,leaving=j>=n
+   const length=leaving?1-phase:entering?phase:1
+   if(length<=0)continue
+   const start=x+(j%5-2)*9
+   const end=x+((j*7)%11-5)*8
+   const y=174+(j*7)%28
+   const col=leaving?ice:entering&&phase<1?'#ffeff4':['#ff776b','#ffac5e','#ed5f99','#bc83fe'][j%4]
+   const line=(a,b,d,e)=>{box(a-1,b-1,d+2,e+2,ink);box(a,b,d,e,col)}
+   line(start,170,2,(y-170)*Math.min(1,length*3))
+   if(length>.33){
+     const dx=(end-start)*Math.min(1,length*3-1)
+     line(Math.min(start,start+dx),y,Math.abs(dx)+2,2)
+   }
+   if(length>.67)line(end,y,2,(213-y)*(length*3-2))
+   if(leaving)star(start,170+length*38,2)
+   else if(j%3===0)box(start,170+(t*12+j)%Math.max(1,y-170),2,3,cream)
  }
- return [xx,yy]
 }
-export function draw(canvas,s,plan,t,animation){
+function moduleView(x,i,s,t,r,phase){
+ const n=s.links[i],old=r?.before[i]??n
+ const active=phase<1?old:n
+ wire(x,i,n,t,phase,old)
+ if(active){
+   const size=active>=11?3:active>=6?2:1
+   monster({id:[0,2,3][i],severity:size},x,226,t,(size===3?.83:1.05)*(n?1:1-phase))
+ }else{
+   const y=207+Math.sin(t*3+i)*2
+   box(x-2,213,4,40,ice)
+   disk(x,y,23,21,'#16475b');disk(x,y,19,17,'#1e777b')
+   box(x-12,y-13,24,26,ink);box(x-10,y-11,20,22,'#b6ffea')
+   for(let k=0;k<3;k++)box(x-7,y-7+k*5,14-k*2,2,'#218681')
+   star(x+12,y-11,3+Math.round(Math.sin(t*5)),cream)
+ }
+ if(r?.moved===i&&phase<1){
+   for(let j=0;j<24;j++){
+     const distance=phase*(23+j%7*6)
+     star(x+Math.sin(j*12)*distance,206+Math.cos(j*12)*distance,phase>.8?1:2,j%2?cream:ice)
+   }
+ }
+ box(x-39,228,78,19,ink);box(x-38,229,76,17,active?'#42304d':'#17555c')
+ label(x,242,['帳票','照合','締め'][i]+(active?' ×'+active:' ✓'),active?'#ffe1bb':ice,12)
+}
+function keyboard(t,typing){
+ box(0,272,384,48,'#9d5954');box(0,276,384,44,'#e29b67')
+ for(let i=0;i<12;i++)box(i*39%384,279+i*13%39,29,2,'#cc7b59')
+ box(99,285,190,33,ink);box(102,287,184,28,'#535477')
+ for(let i=0;i<15;i++)for(let j=0;j<3;j++){
+   box(105+12*i,289+8*j,10,7,ink);box(105+12*i,289+8*j,9,5,j===2&&i>3&&i<10?'#8394b8':'#d1d9e9')
+ }
+ for(const d of [-1,1]){
+   const x=192+d*49,y=300+(typing?Math.round(Math.sin(t*23+d)*4):1)
+   box(x-15,y,30,24,ink);box(x-13,y+2,26,22,'#efac88')
+   for(let i=0;i<4;i++){box(x-15+7*i,y-5+i%2*3,9,13,ink);box(x-13+7*i,y-3+i%2*3,5,12,'#ffe2b6')}
+   box(x-19,y+12,38,14,ink);box(x-17,y+14,34,9,'#3d6392')
+ }
+ box(319,288,17,15,ink);box(321,290,13,11,cream);box(324,293,7,5,'#cb805b')
+ box(299,282,27,26,ink);box(301,284,23,22,cream);box(302,286,21,5,'#6e4845')
+ for(let i=0;i<3;i++)box(305+Math.sin(t*4+i)*2,281-(t*8+i*5)%13,3,4,'#ffffff99')
+ box(36,283,39,26,'#8a5359');box(33,281,39,26,'#ffe98d')
+ for(let i=0;i<3;i++)box(39,288+i*5,23-i*5,2,'#b57856')
+}
+export function draw(canvas,s,t,r,progress,morning){
  c=canvas.getContext('2d')
- const r=animation?.result
- const elapsed=r?t-animation.time:0
- if(s.end&&!r)plan=s.history.at(-1)
- const people=plan.people
- const preview=!r
- const moment=elapsed>1.6
- c.drawImage(backdrop,0,0)
- label(318,115,s.launched?'CLOUD':'ひとふで',ice,10)
- for(let i=0;i<8;i++)box(292+i*7,120,6,6,i<s.assets.length?'#ffde83':'#456987')
- for(let i=0;i<6;i++)box(10+i*6,99,3,2,Math.sin(t*3+i)>0?ice:gold)
- if(s.offered||plan.people.some(p=>p.days.demo)){
-   box(330,132,19,15,ink);box(332,134,15,10,'#98e6fd');star(339,139,3,'#fff')
+ room(t,s,r,progress,morning)
+ keyboard(t,progress<1)
+ box(11,135,362,143,ink);box(14,138,356,137,'#596084')
+ box(18,142,348,128,'#0d1c36')
+ for(let i=0;i<17;i++)box(24+i*21,146,1,120,'#192845')
+ for(let i=0;i<6;i++)box(22,150+i*21,340,1,'#192845')
+ box(25,151,334,20,'#662f4f')
+ label(192,165,s.end&&s.end!=='closed'&&!r?'旧基盤  クルミ   OFFLINE':'旧基盤  クルミ', '#ffbd98',12)
+ box(25,250,334,17,'#145061')
+ for(let i=0;i<3;i++)moduleView(82+110*i,i,s,t,r,progress)
+ label(192,263,'新基盤  アオバ',ice,12)
+ if(r?.moved>=0&&progress<1){
+   box(22,240-progress*88,340,3,'#93ffeac0')
+   label(192,191,'切り離し成功',ice,16)
  }
- if(s.clients.length>7){
-  box(165,58,11,25,'#4a4872')
-  disk(170,53,8,8,gold);star(170,53,4)
- }
- const travel=[]
- const activitiesNow=people.map((p,i)=>{
-   const entries=Object.entries(p.days)
-   const paired=!!(p.days.assist||p.days.coach)
-   if(paired)entries.sort(([a],[b])=>Number(['assist','coach'].includes(b))-Number(['assist','coach'].includes(a)))
-   const phase=preview?(t/8+(paired?0:i*.19))%1:clamp(elapsed/2.7)
-   let cursor=phase*20
-   for(const [name,days] of entries){
-     if(cursor<days){
-       travel[i]=clamp(Math.min(cursor,days-cursor)*5/days)
-       return name
-     }
-     cursor-=days
-   }
-   travel[i]=0
-   return p.action
- })
- // Travel to the task, pause to work and return. Mentors meet by the lead desk.
- const coords=[]
- for(const [x,y] of positions.slice(0,people.length))chair(x,y)
- for(let i=0;i<people.length;i++){
-   const p=people[i],job=activitiesNow[i]
-   const [x,y]=positions[i]
-   const count=activitiesNow.slice(0,i).filter(v=>v===job).length
-   const offset=meetings[job]?count*(meetings[job][0]>180?-23:23):0
-   coords.push(worker(p,i,t,[x-7,y],job,travel[i],offset))
-   workstation(x,y,job,t,!meetings[job]||travel[i]<.15)
- }
- const seller=activitiesNow.indexOf('sell')
- if(seller>=0||moment&&r.deal){
-   person(7,324,194,t,1.35,!!r?.deal)
-   box(302,199,10,14,cream);box(303,202,7,1,ink)
-   if(moment&&r.deal)label(301,171,'成約！',gold)
- }
- const now=plan.issues,after=r?.after||now
- for(const [id,[x,y]] of slot.entries()){
-   const a=now.find(i=>i.id===id)?.severity||0
-   const b=after.find(i=>i.id===id)?.severity||0
-   const size=a+(b-a)*clamp((elapsed-1.25)*2)
-   if(size){
-     const n=Math.ceil(size)
-     monster({id,severity:n},x,y,t,size/n*.92)
-     if(a>b)star(x,y-20,3,ice)
-   }
- }
- const focus=Math.floor(t*.65)%people.length
- if(!r){
-   const [x,y]=coords[focus]
-   const note=activities[activitiesNow[focus]]
-   const bx=Math.min(341,Math.max(43,x))
-   box(bx-40,y-53,80,15,'#14233ef2')
-   box(bx-2,y-38,5,3,'#14233e')
-   label(bx,y-42,note,cream,9)
- }else if(moment){
-   const event=r.highlight
-   const bad=['issue','churn','cutoff','busy'].includes(event.kind)
-   if(!bad&&event.kind!=='daily')for(let i=0;i<25;i++)box((i*67+Math.sin(t*5+i)*6)%384,(elapsed*49+11*i)%235,3,3,[gold,ice,'#ff7385',cream][i%4])
-   box(17,15,350,30,'#101b37ec')
-   label(192,35,event.title,bad?'#ffa295':gold,14)
- }
- return r&&elapsed>=2.9
+ box(350,271,9,2,ice)
 }

@@ -3,26 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#172847">
+<meta name="theme-color" content="#11182d">
 <title>技術的負債株式会社</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
-<header><span id="crest"></span><h1>技術的負債株式会社<small>かつて、それは会社の誇りだった。</small></h1>
-<time></time><button id="menu" aria-label="会社メニュー">☰</button></header>
-<section id="stats"></section>
-<button id="office" aria-label="オフィスの社員を観察"><canvas id="world" width="384" height="264"></canvas></button>
-<button id="news" aria-live="polite"></button>
-<button id="room"></button>
-<button id="deadline"></button>
-<section id="controls">
-<div class="heading"><h2>今月の経営方針</h2><button id="timeline">会社の沿革 ›</button></div>
-<div id="policies"></div>
-<p id="hint"></p>
-</section>
-<footer><button id="go" class="primary"></button></footer>
+<header><h1>技術的負債株式会社</h1><time></time><button id="journal" aria-label="仕事ノート">☰</button></header>
+<section id="speech" aria-live="polite"></section>
+<button id="screen" aria-label="モニターの配線と仕事の詳細"><canvas id="office" width="384" height="320"></canvas></button>
+<section id="inner" aria-live="polite"></section>
+<footer>
+<div id="turn"></div>
+<div id="choices">
+<button data-job="0"><b>保守</b><small></small></button>
+<button data-job="1"><b>新製品</b><small></small></button>
+<button data-job="2"><b>リファクタ</b><small></small></button>
+</div>
+<button id="after" hidden>仕事ノートを閉じる</button>
+</footer>
 </main>
 <dialog><div id="sheet"></div></dialog>
 <script type="module" src="game.js"></script>
