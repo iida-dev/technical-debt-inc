@@ -1,119 +1,126 @@
-// One choice is one week. The company has three six-week sales cycles.
-export const limit=18
-export const jobs=['保守','新製品','リファクタ']
-export const parts=[
- ['帳票','手書きそっくりの伝票。これが最初の一社を連れてきた。','印刷の分岐を一つに。あの罫線も、ちゃんと残った。'],
- ['照合','通帳と請求書を突き合わせる。経理さんの残業が半分になった。','照合だけで動く。もう印刷機をつながなくていい！'],
- ['締め','全支店を一括で締める。小さな会社が全国に売れた理由。','十年前のデータも、一円まで合った。ああ、きれいや。']
-]
-export const staff=['社長','先輩・野口','営業・春日','僕・瀬川']
-export function start(random=Math.random){
- return {week:1,links:[7,7,7],queue:2,clients:12,cash:14,demo:0,deals:0,lost:0,
-  // The outside world advances independently of how often the screen is drawn.
-  calendar:Array.from({length:limit},(_,i)=>({
-    busy:i%6===4||random()<.29,sale:random()<.36,target:Math.floor(random()*3)
-  })),log:[],end:''}
+import {assets,bosses,pools} from './content.mjs'
+export const weekly=17
+export const length=7
+export const act=s=>Math.floor(s.turn/length)
+export const until=s=>length-1-s.turn%length
+export const total=length*bosses.length
+export const assetIds=Object.keys(assets)
+
+export function start(seed=Math.floor(Math.random()*4294967296)){
+ let x=seed>>>0
+ const random=()=>((x=(Math.imul(x,1664525)+1013904223)>>>0)/4294967296)
+ function shuffle(list){
+   const a=[...list]
+   for(let i=a.length-1;i>0;i--){
+     const j=Math.floor(random()*(i+1))
+     ;[a[i],a[j]]=[a[j],a[i]]
+   }
+   return a
+ }
+ const decks=Object.fromEntries(Object.entries(pools).map(([k,v])=>[k,shuffle(v.keys())]))
+ const route=[]
+ for(const chapter of bosses){
+   const slots=[...shuffle(['sales','lab','chance']),...shuffle(['sales','rest','trouble']),'boss']
+   for(const kind of slots)route.push({kind,index:decks[kind]?.pop()??0,offers:shuffle(assetIds)})
+ }
+ return {seed:seed>>>0,hp:58,cash:55,debt:3,owned:[],turn:0,route,log:[],end:''}
 }
-export const remaining=s=>s.links.reduce((a,b)=>a+b,0)
-export const due=s=>6-(s.week-1)%6
-export function outlook(s){
- const left=remaining(s)
- const interruptions=Math.min(3,Math.floor(s.queue/3)+(left>=25?1:0))
- return {cut:4-interruptions+Number(s.links.filter(Boolean).length===1),time:4-interruptions,interruptions,part:s.links.findIndex(Boolean),
-   calls:1+Number(s.calendar[s.week-1]?.busy),danger:s.cash<=5||s.clients<11}
+
+export function encounter(s){
+ const {kind,index,offers}=s.route[s.turn]
+ if(kind==='boss')return {...bosses[act(s)],boss:true}
+ const pool=offers.filter(id=>!s.owned.includes(id))
+ if(kind==='lab')return {title:'社内勉強会',who:1,text:'今週ひとつだけ、現場で試してみよう。',tags:[],
+   choices:[...pool.slice(0,2).map((asset,i)=>({label:assets[asset].name,asset,hp:i?-5:3,money:i?8:-3,debt:0})),
+     {label:'講習を有料で配信',asset:'',hp:-3,money:24,debt:0}]}
+ const event=pools[kind][index]
+ const choices=event.choices.map(c=>{
+   if(!s.owned.includes(c.asset))return c
+   // Already solved this problem. Reuse that tool instead of buying it again.
+   return {...c,label:assets[c.asset].name+'を再利用',asset:'',hp:6,money:14,debt:-3}
+ })
+ return {...event,choices}
 }
-const service=[
- '電話越しに、向こうのプリンタが動いた。好きな音や。',
- '「いつもの用紙でいい？」って。そら、変えたくないよな。',
- '僕の書いた一行で、誰かが定時に帰れる。',
- '直した。ついでに直したい所が、五つ増えた。',
- 'この店の締め日、家族の誕生日より覚えてる。'
-]
-const build=[
- 'お客さんの前で動くと、やっぱりうれしい。',
- 'あの処理、また借りた。今週だけ、のつもりで。',
- '締切があると、僕も先輩と同じ書き方をする。',
- '「ちょっと見せて」が、もう製品になってる。'
-]
-const clean=[
- 'この二つ、名前が違うだけやん。……一つでいい。',
- '赤い線が一本ずつ消えていく。もう少しだけ。',
- '誰だ、この入れ子を書いたの。……去年の僕か。',
- 'テスト、全部緑。もう一回だけ走らせよ。',
- '一行消した。隣の三行も、いらんやん！',
- 'この小さな隙間に、やっと手が入った。',
- '帰りの電車でも、この差分を眺めてしまいそう。'
-]
-const chatter=[
- ['今月の家賃、今も「ひとふで」が払ってくれてる。','新製品、まず動くところを見せたいな。','給料日は待ってくれんからなあ。'],
- ['昔の書式、捨てずに済むって喜ばれたよ。','このボタン、十五年ずっと同じ場所なんだ。','当時はこれが一番速かったんだよ。'],
- ['実演の日、先方の部長も来るって！','三代続けて使ってくれてるお店だよ。','電話の向こうで拍手、聞こえた？']
-]
-export function advance(s,job){
- if(s.end||!jobs[job]||!Number.isInteger(job))return
- const {time,interruptions,part,calls,cut}=outlook(s)
- const week=s.week,event=s.calendar[week-1],before=s.links.slice()
- const count=s.log.filter(r=>r.job===job).length
- let thought=[service,build,clean][job][count%[service,build,clean][job].length]
- let who=(week+1)%3,speech=chatter[who][Math.floor((week-1)/3)%3]
- let moved=-1,added=-1,contract=false,churn=false,missed=false
- // Calls cost attention even when I try to ignore the phone.
- s.queue=Math.max(0,s.queue-(job===0?6:0))+calls
- if(job===1)s.demo=Math.min(8,s.demo+time)
- if(job===2){
-   if(part<0)thought='変数名、やっぱり元に戻した。……もう夕方？'
-   else{
-     s.links[part]=Math.max(0,s.links[part]-cut)
-     if(!s.links[part]){moved=part;thought=parts[part][2]}
-   }
+
+// All cover uses the same unit, regardless of how the remaining work is paid.
+export function forecast(s){
+ const i=act(s),base=bosses[i].power
+ const extra=Math.ceil(s.debt*1.6)
+ let power=base+extra
+ const steps=[]
+ for(const id of [...s.owned].sort((a,b)=>assets[a].shield[i]-assets[b].shield[i])){
+   const value=assets[id].shield[i]
+   if(value){power-=value;steps.push({id,value,power:Math.max(0,power)})}
  }
- if(interruptions>=2&&job!==0&&moved<0)thought='受話器を置いたら、もう夕方。予定の半分も進んでない。'
- if(s.queue>=9){
-   s.queue-=4;s.clients--;s.lost++;churn=true
+ return {base,extra,steps,power:Math.max(0,power)}
+}
+
+function crisis(s){
+ const {power:p,steps}=forecast(s)
+ const ids=steps.map(v=>v.id)
+ if(!p){
+   if(act(s)===2)return ['いつも通り起動','ログを見守る','先輩とコーヒー'].map(label=>({label,hp:0,money:0,debt:0,ids}))
+   return [
+     {label:'早めに上がる',hp:9,money:0,debt:0,ids},
+     {label:'空いた時間で小口納品',hp:0,money:10,debt:0,ids},
+     {label:'古い分岐を片付ける',hp:0,money:0,debt:-5,ids}
+   ]
  }
- // A veteran extends an existing shortcut. Converted modules keep their value.
- if(event.sale){
-   s.clients++
-   who=2;speech=['いつもの帳票を見せたら、即決だったよ！','隣町にも導入だ。紹介だけで決まったよ。','また一社！ 伝票の穴の位置まで同じだって。','契約書、もう一枚。昔のデータが決め手だって。'][s.log.filter(r=>r.sale).length%4]
+ return [
+   {label:'今夜、僕が直す',hp:-p,money:0,debt:0,ids},
+   {label:'専門業者に任せる',hp:0,money:-Math.ceil(p*1.35),debt:0,ids},
+   {label:'一部機能を止める',hp:-Math.ceil(p*.32),money:-Math.ceil(p*.42),debt:4,ids}
+ ]
+}
+function work(s,event,c){
+ let {hp,money,debt}=c
+ const used=new Set()
+ const pressure=event.tags.includes('休息')?0:Math.floor(s.debt/4)
+ const upkeep=Math.floor(s.debt/6)
+ money-=weekly+upkeep
+ let cost=hp<0?-hp+pressure:0
+ const guards=[]
+ for(const id of s.owned){
+   const e=assets[id].effect
+   if(e.tags&&!e.tags.split(' ').some(tag=>event.tags.includes(tag)))continue
+   if(e.rent||e.income){money+=e.rent||e.income;debt+=e.risk||0}
+   else if(e.save&&cost)cost=Math.max(0,cost-e.save)
+   else if(e.heal&&hp>0)hp+=e.heal
+   else if(e.clean&&c.debt<0&&s.debt)debt-=e.clean
+   else if(e.prevent) {guards.push(id);continue}
+   else continue
+   used.add(id)
  }
- if(event.sale||week%2===0||job===1){
-   const idx=[0,1,2].map(i=>(i+event.target)%3).find(i=>s.links[i])
-   if(idx!==undefined){
-     added=idx
-     s.links[idx]+=1+Number(job===1&&s.links[idx]>=6)
-     if(!event.sale){
-       who=1;speech=parts[idx][0]+'の処理を借りたら、今日中に出せたよ。'
-     }
-   }
+ // Generate first and prevent second. Acquisition order never changes the net result.
+ for(const id of guards){
+   if(debt<=0)break
+   debt=Math.max(0,debt-assets[id].effect.prevent)
+   used.add(id)
  }
- // Subscription margin and paid demonstrations fund the next few weeks.
- s.cash+=Math.min(1,Math.floor((s.clients-12)/4))-2
- if(due(s)===2){
-   who=0;speech=s.demo>=4?'実演、これなら安心して行けるな。':'来週は実演だ。動く見本、間に合いそう？'
- }
- if(due(s)===1){
-   who=0
-   if(s.demo>=4){
-     contract=true;s.deals++;s.cash+=s.demo>=8?16:11
-     speech=s.demo>=8?'追加分まで受注だ！ しばらく安心だな。':['新製品、受注だ！ これで次の開発費が出る。','実演が効いたよ。来月もここで働ける。','注文が入った。来年の予定を立てようか。'][s.deals-1]
-   }else{
-     missed=true;speech='実演は流れた。今ある売上でどこまで持つか……'
-   }
-   s.demo=0
- }
- if(s.cash<=5&&due(s)>2&&s.demo<4){who=0;speech='通帳を見るのが怖いな。次の受注が頼りだ。'}
- if(churn){who=2;speech='返事を待てずに一社、他へ移ったよ。'}
- if(s.log.at(-1)?.speech===speech){
-   speech=churn?'また電話が来た。今度は解約の連絡だ。':who===0?'銀行、もう一度行ってくるよ。':who===1?'今すぐ使える部品、ここしかなくてね。':'もう一件、紹介をもらったよ。'
- }
- if(added>=0&&s.links[added]>=10&&moved<0&&interruptions<2){
-   thought=job===2?'こっちをほどく間に、隣がまた太ってる……。':job===1?'納期に勝った。来週の僕には、たぶん恨まれる。':'売れるたびに外せなくなる。喜んでいいんやんな？'
- }
- if(s.log.at(-1)?.thought===thought)thought=part<0?'さすがに、もう触るのよそう。':interruptions?'電話が鳴るたび、どこまで読んだか忘れる。':'動く。今は。そこが一番こわい。'
- const r={week,job,who,speech,thought,before,after:s.links.slice(),moved,added,contract,missed,churn,time,sale:event.sale}
- s.log.push(r)
- if(s.cash<=0)s.end='closed'
- else if(week===limit)s.end=remaining(s)?'stopped':s.lost?'empty':'quiet'
- else s.week++
- return r
+ return {...c,hp:hp<0?-cost:hp,money,debt,ids:[...used]}
+}
+export function options(s){
+ if(s.end)return []
+ const event=encounter(s)
+ return (event.boss?crisis(s):event.choices.map(c=>work(s,event,c))).map(c=>({
+   ...c,hp:Math.min(100-s.hp,c.hp),debt:Math.max(-s.debt,c.debt),
+   fatal:s.hp+c.hp<=0||s.cash+c.money<=0
+ }))
+}
+export function advance(s,index){
+ const choice=options(s)[index]
+ if(!choice)return
+ const event=encounter(s)
+ const boss=event.boss?forecast(s):null
+ const result={...choice,title:event.title,boss,index,turn:s.turn}
+ s.hp=Math.max(0,s.hp+choice.hp)
+ s.cash=Math.max(0,s.cash+choice.money)
+ s.debt+=choice.debt
+ if(choice.asset)s.owned.push(choice.asset)
+ s.log.push(result)
+ if(!s.hp)s.end='burnout'
+ else if(!s.cash)s.end='closed'
+ else if(s.turn===total-1)s.end=boss.power===0?'quiet':index===2?'partial':'survived'
+ else s.turn++
+ return result
 }

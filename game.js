@@ -1,114 +1,192 @@
-import {start,advance,outlook,due,limit,staff,parts,jobs} from './guild.mjs'
+import {assets,bosses,chapters} from './content.mjs'
+import {start,encounter,act,until,forecast,options,advance,weekly,length} from './guild.mjs'
 import {draw,portrait} from './paint.js'
 
 const $=id=>document.getElementById(id)
 const dialog=document.querySelector('dialog')
-const buttons=[...document.querySelectorAll('[data-job]')]
-const key='quiet-morning-v1'
-let s,failed=false,animation=null,morning=0
+const key='on-call-v1'
+const fit=new ResizeObserver(([entry])=>{
+ const {width,height}=entry.contentRect
+ if(width)$('office').height=Math.min(384,Math.max(150,Math.round(384*height/width)))
+})
+fit.observe($('screen'))
+const names=['社長','野口','春日','瀬川']
+const faces=[0,1,3,2]
+const signed=n=>n>0?'+'+n:String(n)
+const button=(cmd,text,primary=false)=>'<button data-cmd="'+cmd+'" class="action '+(primary?'primary':'')+'">'+text+'</button>'
+const badge=(id,hot=false)=>'<span class="asset '+(hot?'hot':'')+'">'+assets[id].icon+'</span>'
+const assetButton=id=>'<button data-asset="'+id+'" aria-label="'+assets[id].name+'の効果">'+badge(id)+'</button>'
+const row=(a,b)=>'<div class="row"><span>'+a+'</span>'+b+'</div>'
+const ends={
+ quiet:['いつもの朝','何も起きなかった。それが、あなたの仕事の成果だった。'],
+ survived:['午前九時、稼働確認','請求書が出た。来年はもう、こんな夜を過ごさずに済むかな。'],
+ partial:['白いままの一列','会社は残った。使えなくなった機能のことを、あの店に伝えに行こう。'],
+ closed:['最後のバックアップ','鍵を返した。あの設計を、もう一度動かしてみたかった。'],
+ burnout:['机に置いた社員証','僕の引き継ぎメモに、最初に書いた。「ちゃんと休んでください」']
+}
+const pixels=[
+ ['.rr..rr.','rwwrrrrr','rwrrrrrr','rrrrrrrr','.rrrrrr.','..rrrr..','...rr...'],
+ ['..yyyy..','.ywwyyy.','yygyygyy','yyggggyy','yygyygyy','.yyyyyy.','..gggg..'],
+ ['..pppp..','.pwwppp.','pppppppp','pkppkppp','pppppppp','p.pp.pp.']
+]
+function icon(i){
+ const colors={r:'#ff717e',w:'#fff6db',y:'#ffdb68',g:'#c17a37',p:'#c498ff',k:'#130c26'}
+ return '<svg viewBox="0 0 8 7" shape-rendering="crispEdges">'+pixels[i].map((line,y)=>[...line].map((p,x)=>
+  p==='.'?'':'<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+colors[p]+'"/>').join('')).join('')+'</svg>'
+}
+let s,failed=false,scene={},sequence=[],timer,last=0
 try{s=JSON.parse(localStorage.getItem(key))}catch{failed=true}
 function save(){
  try{localStorage.setItem(key,JSON.stringify(s))}catch{failed=true}
 }
-const button=(action,text,sub=false)=>'<button class="'+(sub?'sub':'')+'" data-action="'+action+'">'+text+'</button>'
-function show(html){
- $('sheet').innerHTML=html
+function show(title,body){
+ $('sheet').innerHTML='<h2>'+title+'</h2>'+body+button('close','机に戻る',true)
  if(!dialog.open)dialog.showModal()
  dialog.scrollTop=0
 }
-function intro(){
- show('<h2>技術的負債株式会社</h2><small>かつて、それは会社の誇りだった。</small>'+
- '<p>僕は瀬川。請求ソフト「ひとふで」のプログラマ。売上のほとんどを、この一本が稼いでいる。</p>'+
- '<article>旧基盤「クルミ」接続終了のお知らせ<br><b>残り18週間</b></article>'+
- '<p>帳票、照合、締め。三つとも新基盤に移さないと止まる。……社長、新製品も僕ですか。</p>'+
- '<small>仕事をひとつ選ぶと1週間。新製品は実演までに4日分、電話は9件たまる前に。モニターをタップすると仕事ノートが開きます。会社・技術名・期限は架空です。</small>'+button('close','席につく'))
+function assetInfo(id){
+ const a=assets[id]
+ show(badge(id)+'　'+a.name,'<p>'+a.description+'。獲得の次の週から最後まで有効。</p><h3>危機への備え</h3>'+
+ bosses.map((b,i)=>row(b.title,a.shield[i]?'被害 '+signed(-a.shield[i]):'―')).join('')+
+ '<small>プラスは被害が増える効果です。通常週の効果と危機の軽減は別に計算します。</small>')
 }
-function say(id,person,text){
- const el=$(id)
- el.innerHTML='<canvas width="27" height="27"></canvas><div><b>'+staff[person]+'</b>'+text+'</div>'
- portrait(el.querySelector('canvas'),[0,1,3,2][person])
+function notes(){
+ show('瀬川の仕事ノート','<p>僕は請求ソフト「ひとふで」の開発者。旧基盤が止まるまで全3章。毎週、仕事をひとつ選ぶ。</p>'+
+ '<p>HPか残金がゼロで終了。増減は固定費と資産を反映済み。資産の絵を押すと効果を読めます。</p>'+
+ '<small>通常週の固定費 '+weekly+'万円。負債4ごとに消耗+1、6ごとに保守費+1万円。危機では固定費を保守収入で相殺。</small>'+
+ button('boss','次の危機の内訳')+button('route','全3章の予定')+
+ '<h3>今回の記録　#'+s.seed+'</h3><small>'+(failed?'保存できません':'自動保存中')+' ／ 会社・期限は架空です。</small>'+
+ button('reset','やり直す・シード指定')+log())
 }
-const endings={
- quiet:[1,'おはよう。コーヒー、いつものでいい？','……よし。','何も起きなかった。','朝九時。いつも通り、最初の一枚が印刷された。電話は鳴らない。'],
- empty:[2,'動いてるよ。あのお店の分、もう要らないけど。','間に合った。待ってくれた人には。','空いた行','印刷は一度も止まらなかった。配布先の一覧が、前より少し短い。'],
- stopped:[2,'一番の電話、いつものお店。請求書が出ないって。','あの線、あと何週間あったら外せたかな。','午前九時の着信','旧基盤の接続が切れた。三つ揃って初めて、一枚の請求書になる。'],
- closed:[0,'今までありがとう。最後にバックアップだけ、頼める？','机の引き出しに、まだ未開封の付箋がある。','最後の退勤','入金が運営費に追いつかなかった。基盤の寿命を待たずに、この部屋を出る。']
+function log(){
+ return s.log.slice().reverse().map(r=>row((r.turn+1)+'週　'+r.title+'<small>'+r.label+' '+(r.asset?'・'+assets[r.asset].name:'')+'</small>',delta(r))).join('')
+}
+function threat(){
+ const f=forecast(s)
+ show(bosses[act(s)].title,'<p>現在の想定被害　'+f.power+'</p>'+
+ row('基本被害',f.base)+row('負債 '+s.debt+' の影響','+'+f.extra)+
+ f.steps.map(v=>row(assets[v.id].name,signed(-v.value))).join('')+
+ '<small>自力で対応すると被害分のHPを消費。外注なら1.35倍の万円。一部停止ならHP32%分と費用42%分、負債+4。端数は切り上げます。</small>'+
+ '<h3>今章に効く資産</h3>'+Object.entries(assets).filter(([,a])=>a.shield[act(s)]>0).sort((a,b)=>b[1].shield[act(s)]-a[1].shield[act(s)]).map(([id,a])=>
+ row((s.owned.includes(id)?'✓ ':'')+a.name,'−'+a.shield[act(s)])).join(''))
+}
+function delta(c){
+ const fields=[[c.hp,'HP',''],[c.money,'','万'],[c.debt,'負債','']]
+ return '<small>'+fields.map(([n,a,b],i)=>n?'<span class="'+((i===2?-n:n)>0?'gain':'loss')+'">'+a+signed(n)+b+'</span>':'').join(' ')+
+ (c.fatal?'<b class="loss">終了</b>':'')+(!c.hp&&!c.money&&!c.debt?'消耗なし':'')+'</small>'
+}
+function say(who,title,text){
+ $('story').innerHTML='<canvas width="27" height="27"></canvas><div><h2>'+title+'</h2><p><b>'+names[who]+'　</b>'+text+'</p></div>'
+ portrait($('story').querySelector('canvas'),faces[who])
+}
+function stats(state){
+ $('stats').innerHTML=[[state.hp,'HP',100,'#ff717e'],[state.cash,'残金',120,'#ffcf68'],[state.debt,'負債',24,'#bc8bff']].map(([v,label,max,col],i)=>
+ '<div><span class="heading">'+icon(i)+label+'<strong>'+v+(i===1?'万':'')+'</strong></span><div class="track"><i style="background:'+col+';width:'+Math.min(100,v/max*100)+'%"></i></div></div>').join('')
+}
+function belt(hot){
+ $('belt').innerHTML='<button class="bag" data-cmd="bag">資産 '+s.owned.length+' ›</button>'+
+ (s.owned.map(id=>assetButton(id)).join('')||'<button class="bag" data-cmd="bag">選択肢のアイコンで効果を確認</button>')
+ if(hot)$('belt').querySelector('[data-asset="'+hot+'"] span')?.classList.add('hot')
 }
 function render(){
- const r=s.log.at(-1)
- const end=endings[s.end]
- document.querySelector('time').textContent=end?(s.end==='closed'?'最終日':'翌朝 9:00'):'旧基盤 あと'+(limit+1-s.week)+'週'
- say('speech',end?end[0]:r?.who??0,end?end[1]:r?.speech??'6週後に新製品の実演を入れたよ。まずは動く見本を頼む！')
- say('inner',3,end?end[2]:r?.thought??'この配線、一本ずつ外したい。まずは帳票からやな。')
- $('choices').hidden=!!end
- $('after').hidden=!end
- buttons.forEach(el=>el.classList.remove("pressed"))
- if(end){
-   $('turn').textContent=s.end==='closed'?'机の上に、鍵を置いた。':'クルミの接続が終了した。'
-   $('after').textContent='机のノートを開く'
+ clearTimeout(timer)
+ sequence=[]
+ const event=encounter(s),b=bosses[act(s)],f=forecast(s)
+ scene={status:event.tags?.join(' / ')||'ひとふで',boss:!!event.boss,monsterId:b.monster,who:event.who,power:f.power,start:performance.now()}
+ document.querySelector('time').textContent='ACT '+(act(s)+1)+'　'+(s.turn%length+1)+' / '+length
+ stats(s);belt()
+ $('warning').className=event.boss?'danger':''
+ $('warning').innerHTML='<span>◆ '+b.title+'</span><span>'+(s.end?'記録':(until(s)?'あと'+until(s)+'週':'今週')+' ・ 被害 '+f.power)+' ›</span>'
+ $('choices').className=''
+ if(s.end){
+   const [title,text]=ends[s.end]
+   const last=s.log.at(-1)
+   const quiet=['いつもの朝','異常なし、ログ一行','少しぬるいコーヒー']
+   say(3,s.end==='quiet'?quiet[last.index]:title,text)
+   $('choices').innerHTML=button('new','別の会社人生へ　▶',true)+button('same','同じシードで再挑戦')+button('record','仕事の記録　#'+s.seed)
    return
  }
- const f=outlook(s)
- const more=s.queue+f.calls
- const note=(f.calls===2?'繁忙 ・ ':'')+(f.interruptions?'割り込みで残り'+f.time+'日':'今週は4日使える')
- $('turn').innerHTML='第'+s.week+'週　何をしよう？<b class="'+(f.interruptions?'warn':'')+'">'+note+'</b>'
- const hints=['問合せ '+s.queue+'件',s.demo>=8?'追加分も完成':s.demo>=4?'実演準備 ✓':(due(s)===1?'今週':'残'+due(s)+'週')+' '+s.demo+'/4日',
-   f.part<0?'移行済み ✓':parts[f.part][0]+' −'+Math.min(s.links[f.part],f.cut)+'本']
- buttons.forEach((el,i)=>{
-   el.querySelector('small').textContent=hints[i]
-   el.classList.toggle('urgent',i===0?more>=8:i===1&&s.demo<4&&due(s)<=2)
-
- })
+ const safe=['更新したけど、いつも通り印刷できてるよ。','引き継ぎは済んでる。今日は送別会だね。','朝の印刷、もう終わってる。コーヒー飲む？']
+ say(event.who,event.title,event.boss&&!f.power?safe[act(s)]:event.text)
+ if(event.tags?.length)$('story').querySelector('h2').innerHTML+='<small>'+event.tags.join('・')+'</small>'
+ $('choices').innerHTML=options(s).map((c,i)=>{
+   const name=c.asset&&assets[c.asset].name
+   return '<div class="choice '+(c.fatal?'fail':'')+'"><button data-choice="'+i+'"><i>'+(i+1)+'</i><span><strong>'+c.label+'</strong>'+
+    (name&&name!==c.label?'<em>＋'+name+'</em>':'')+delta(c)+'</span></button>'+(name?assetButton(c.asset):'')+'</div>'
+ }).join('')
 }
-function journal(){
- const f=outlook(s),end=endings[s.end]
- const count=i=>s.log.filter(r=>r.job===i).length
- const summary=end?'<h2>'+end[3]+'</h2><p>'+end[4]+'</p><article>'+jobs.map((j,i)=>j+' '+count(i)+'週').join(' ／ ')+
- '<small>新製品の受注 '+s.deals+'件　返事を待てず離れた店 '+s.lost+'社</small></article>':
- '<h2>瀬川の仕事ノート</h2><h3>今週の電話</h3>未返答 '+s.queue+'件。今週はさらに'+f.calls+'件の見込み。保守なら先に最大6件返せる。9件たまると一社が離れる。'+
- '<h3>新製品の実演まで '+due(s)+'週</h3>見本は4日で完成。今は'+s.demo+'日分。8日分で追加受注も狙える。実演は6週ごとで、毎回別の見本が要る。'+
- (s.cash<=5?'資金が心細いと社長がこぼしていた。':'新しい受注がないと運営費がもたない。')+
- '<h3>リファクタ</h3>今週は'+f.time+'日。古い配線を左から最大'+f.cut+'本外す。ゼロで移行完了。残り一機能なら1日分速い。新製品や追加注文で配線が増えることもある。'
- show(summary+button('close',end?'机に戻る':'仕事に戻る')+(end?button('reset','初日からやり直す',true):'')+'<h3>ひとふでの中身</h3>'+
- parts.map(([name,text],i)=>'<article>'+name+'　'+(s.links[i]?'旧基盤に'+s.links[i]+'本':'移行済み ✓')+'<small>'+text+'</small></article>').join('')+
- '<h3>帰り際のメモ</h3>'+s.log.slice().reverse().map(r=>'<article>第'+r.week+'週　'+jobs[r.job]+'<small>'+r.thought+'</small><small>'+
- [r.added>=0&&parts[r.added][0]+'に配線追加',r.moved>=0&&parts[r.moved][0]+'を移行',r.sale&&'既存製品の契約',r.churn&&'解約',r.missed&&'実演見送り',r.contract&&'新製品の受注'].filter(Boolean).join(' ／ ')+'</small></article>').join('')+
- '<small>'+(failed?'保存できません':'この端末に自動保存')+'</small>'+(end?'':button('reset','初日からやり直す',true)))
+function thought(r){
+ if(r.boss)return r.boss.power===0?'……よし。電話、鳴らへんな。':r.index===1?'請求書の桁、ひとつ多くない？':r.index===2?'「一時的に停止」。いつまでやろ。':'朝焼け、会社から見るの何回目や。'
+ if(r.asset)return assets[r.asset].description+'。来週の僕に、置いとこう。'
+ if(r.ids.includes('ai')&&r.ids.includes('review'))return '生成、一秒。レビュー、二時間。危ないとこやった。'
+ if(r.debt>0&&r.money>18)return '「仮」のフォルダ、もう三回も決算を越えてる。'
+ if(r.debt<=-4)return '一画面に収まった……スクロールせんでええんや。'
+ if(r.debt<0)return 'ふふ……消した行のほうが多い。いい週や。'
+ if(r.debt>0)return '「後で直す」って書いた僕へ。いつやねん。'
+ if(r.hp>0)return '明るいうちに帰ると、駅までの道が違って見える。'
+ return r.money>0?'入金の通知。社長の肩が少し下がった。':'動いた。来週も同じように動いてくれ。'
 }
-function finish(){
- animation=null
- if(s.end)morning=performance.now()
- render()
+function play(i){
+ const before={...s,owned:[...s.owned]}
+ const r=advance(s,i)
+ save()
+ scene.result=r
+ const add=(banner,ms,hot,power)=>sequence.push({banner,ms,hot,power})
+ if(r.boss){
+   const b=r.boss
+   add('基本被害 '+b.base+'　負債 +'+b.extra,660,null,b.base+b.extra)
+   for(const v of b.steps)add(assets[v.id].name+'　'+signed(-v.value),530,v.id,v.power)
+ }else if(r.ids.length)add(r.ids.length>2?assets[r.ids[0]].name+' ほか計'+r.ids.length+'個発動':r.ids.map(id=>assets[id].name).join(' × '),540,r.ids[0])
+ add(r.asset?'獲得　'+assets[r.asset].name:r.boss&&!r.boss.power?'被害ゼロ':r.label,r.boss?1050:850,r.asset,r.boss?.power)
+ $('choices').className='running'
+ function next(){
+   if(!sequence.length)return render()
+   const step=sequence.shift()
+   const final=!sequence.length
+   scene={...scene,...step,power:step.power??scene.power,start:performance.now(),burst:!!step.hot}
+   stats(final?s:before);belt(step.hot)
+   say(3,step.banner,final?thought(r):r.boss?'想定被害　'+scene.power:'積み重ねた工夫が、今週も効いてる。')
+   $('choices').innerHTML='<h2>'+r.label+'</h2>'+delta(r)+button('skip','次へ　▶')
+   timer=setTimeout(next,matchMedia('(prefers-reduced-motion:reduce)').matches?160:step.ms)
+ }
+ next()
+}
+function restart(seed){
+ s=start(seed);save();dialog.close();render()
 }
 document.addEventListener('click',e=>{
  const el=e.target.closest('button')
  if(!el)return
- if(animation){finish();if(el.id!=='screen')return}
- const action=el.dataset.action
- if(action==='close')return dialog.close()
- if(action==='reset')return show('<h2>今の記録を消して初日へ？</h2>'+button('new','やり直す')+button('close','キャンセル',true))
- if(action==='new'){s=start();save();render();return intro()}
- if(['screen','journal','after'].includes(el.id))return journal()
- if(s.end||!el.hasAttribute('data-job'))return
- const r=advance(s,Number(el.dataset.job))
- save()
- el.classList.add('pressed')
- const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
- animation={r,start:performance.now(),duration:reduce?120:r.moved>=0?1200:690}
- say('inner',3,r.thought)
- say('speech',r.who,r.speech)
- $('turn').textContent=r.moved>=0?parts[r.moved][0]+'をアオバに移行 ✓':r.added>=0?parts[r.added][0]+'に新しい配線が増えた。':'金曜日、午後六時。'
+ const cmd=el.dataset.cmd||el.id
+ if(scene.result){if(cmd==='skip'||cmd==='screen')render();return}
+ if(el.dataset.asset)return assetInfo(el.dataset.asset)
+ if(el.dataset.choice!==undefined)return play(Number(el.dataset.choice))
+ if(cmd==='close')return dialog.close()
+ if(cmd==='new')return restart()
+ if(cmd==='same')return restart(s.seed)
+ if(cmd==='seed'){
+   const input=$('seed')
+   if(input.reportValidity())restart(Number(input.value))
+   return
+ }
+ if(cmd==='reset')return show('今の記録を消して再開しますか？',button('same','同じシード')+button('new','新しいシード')+
+ '<label>シード番号<input id="seed" type="number" inputmode="numeric" min="0" max="4294967295" required value="'+s.seed+'"></label>'+button('seed','この番号で始める'))
+ if(cmd==='warning'&&s.end)return show('仕事の記録　#'+s.seed,log())
+ if(cmd==='warning'||cmd==='boss')return threat()
+ if(cmd==='record')return show('仕事の記録　#'+s.seed,log())
+ if(cmd==='route')return show('ひとふでの行く先',chapters.map((v,i)=>row('ACT '+(i+1)+'　'+v,'<small>'+bosses[i].title+'</small>')).join(''))
+ if(cmd==='bag')return show('開発資産','<p>選択肢の右端のアイコンを押すと、獲得前でも効果を確認できます。</p>'+s.owned.map(id=>row(assets[id].name+'<small>'+assets[id].description+'</small>',assetButton(id))).join(''))
+ notes()
 })
-let last=0
 function frame(t){
- if(t-last>38){
+ if(t-last>40){
    last=t
-   const progress=animation?Math.min(1,(t-animation.start)/animation.duration):1
-   draw($('office'),s,t/1000,animation?.r,progress,animation?0:Math.min(1,(t-morning)/1600))
-   if(progress===1&&animation)finish()
+   scene.progress=Math.min(1,(t-scene.start)/(scene.ms||850))
+   scene.morning=Math.min(1,(t-scene.start)/1700)
+   draw($('office'),scene.result?{...s,end:''}:s,scene,t/1000)
  }
  requestAnimationFrame(frame)
 }
-if(!s){s=start();intro()}
+if(!s){s=start();save()}
 render()
 requestAnimationFrame(frame)
