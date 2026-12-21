@@ -232,26 +232,26 @@ function label(x,y,msg,color=cream,size=12){
 }
 
 // View from my desk. Beyond the screen everyone else carries on working.
-function room(t,s,r,phase,morning){
+function room(t,s,scene){
  c.drawImage(scenery,0,0)
  for(const [i,x] of [86,169,286].entries()){
    disk(x,131,25,4,'#566087')
    box(x-13,96,22,24,ink);box(x-11,98,18,22,'#3b4b73')
    const walking=i===2?Math.sin(t*1.45)*25:0
-   const happy=i===2&&r?.sale||i===0&&r?.contract
+   const happy=i===2&&scene.result?.money>0
    person(i===2?3:i,x-6+walking,114+Math.sin(t*9)*Number(i===2)*2,t,2.05,happy,!!s.end&&s.end!=='quiet')
    if(i!==2){
     c.save();c.translate(x,114);c.scale(1.45,1.35);desk(0,0,i,t,true);c.restore()
    }
-   if(r?.who===i&&phase<1)label(x,62,'▼',gold,14)
+   if(scene.who===i&&!s.end)label(x,62,'▼',gold,14)
  }
  box(249,115,74,15,ink);box(251,117,70,11,'#aa686a');box(247,112,78,6,'#ffcf91')
  box(263,109,15,5,cream);box(307,105,8,9,ice)
- if(s.deals)for(let i=0;i<s.deals;i++)star(257+i*11,99,4,gold)
- const ringing=s.end?s.end==='stopped':s.queue>=4
+ for(let i=0;i<Math.min(4,s.owned.length);i++)star(257+i*11,99,4,gold)
+ const ringing=!s.end&&scene.boss&&scene.power>0
  if(ringing&&Math.sin(t*8)>0)label(219,55,'☎',gold,17)
  // A small office printer. The ordinary weekly print run repeats on Monday.
- const feed=s.end?(s.end==='quiet'||s.end==='empty'?morning:0):r?.job===0?phase:0
+ const feed=s.end==="quiet"?scene.morning:0
  box(333,97,35,31,ink);box(335,99,31,25,'#acc5da')
  box(337,94,27,12,ink);box(339,96,23,8,cream)
  box(338,113,25,5,ink);box(359,108,4,2,ringing?'#fa6767':ice)
@@ -261,50 +261,38 @@ function room(t,s,r,phase,morning){
    for(let j=0;j<4;j++)if(height>4*j+3)box(343,117+4*j,15-j*2,1,'#677594')
  }
 }
-function wire(x,i,n,t,phase,old){
- const count=Math.min(12,Math.max(n,old))
- for(let j=0;j<count;j++){
-   const entering=j>=old,leaving=j>=n
-   const length=leaving?1-phase:entering?phase:1
-   if(length<=0)continue
-   const start=x+(j%5-2)*9
-   const end=x+((j*7)%11-5)*8
-   const y=174+(j*7)%28
-   const col=leaving?ice:entering&&phase<1?'#ffeff4':['#ff776b','#ffac5e','#ed5f99','#bc83fe'][j%4]
-   const line=(a,b,d,e)=>{box(a-1,b-1,d+2,e+2,ink);box(a,b,d,e,col)}
-   line(start,170,2,(y-170)*Math.min(1,length*3))
-   if(length>.33){
-     const dx=(end-start)*Math.min(1,length*3-1)
-     line(Math.min(start,start+dx),y,Math.abs(dx)+2,2)
+export function draw(canvas,s,scene,t){
+ c=canvas.getContext('2d')
+ c.save()
+ const {boss,power,monsterId,result,progress,burst}=scene
+ if(result&&result.hp<0&&progress<.35)c.translate(Math.round(Math.sin(t*80)*2),0)
+ room(t,s,scene)
+ terminal(canvas.height,s,scene,t)
+ if(!s.end){
+   const n=Math.min(3,1+Math.floor(s.debt/7))
+   if(boss){
+     box(0,0,384,150,power?'#57173488':'#16475455')
+     for(let i=0;i<9;i++){
+       const y=135-(t*43+i*29)%140
+       box(i*47+4,y,2,9,power?'#ff7966':'#61ffe4')
+     }
+     if(power>0)monster({id:monsterId,severity:3},193,134,t,1.15+Math.min(.36,power/140))
+     else {disk(192,79,35,33,'#112847');label(192,92,'✓',ice,40)}
+     label(58,40,power?'危機 '+power:'被害ゼロ',power?'#ffaf7d':ice,17)
+   }else if(s.debt){
+     monster({id:monsterId,severity:n},22+n*13,126,t,1.02)
    }
-   if(length>.67)line(end,y,2,(213-y)*(length*3-2))
-   if(leaving)star(start,170+length*38,2)
-   else if(j%3===0)box(start,170+(t*12+j)%Math.max(1,y-170),2,3,cream)
- }
-}
-function moduleView(x,i,s,t,r,phase){
- const n=s.links[i],old=r?.before[i]??n
- const active=phase<1?old:n
- wire(x,i,n,t,phase,old)
- if(active){
-   const size=active>=11?3:active>=6?2:1
-   monster({id:[0,2,3][i],severity:size},x,226,t,(size===3?.83:1.05)*(n?1:1-phase))
- }else{
-   const y=207+Math.sin(t*3+i)*2
-   box(x-2,213,4,40,ice)
-   disk(x,y,23,21,'#16475b');disk(x,y,19,17,'#1e777b')
-   box(x-12,y-13,24,26,ink);box(x-10,y-11,20,22,'#b6ffea')
-   for(let k=0;k<3;k++)box(x-7,y-7+k*5,14-k*2,2,'#218681')
-   star(x+12,y-11,3+Math.round(Math.sin(t*5)),cream)
- }
- if(r?.moved===i&&phase<1){
-   for(let j=0;j<24;j++){
-     const distance=phase*(23+j%7*6)
-     star(x+Math.sin(j*12)*distance,206+Math.cos(j*12)*distance,phase>.8?1:2,j%2?cream:ice)
+   if(result){
+     const good=burst||result.asset||result.debt<0
+     for(let i=0;i<22;i++){
+       const a=i*2.4,dist=progress*(i%6*23+35)
+       star(192+Math.cos(a)*dist,83+Math.sin(a)*dist*.62,2,good?(i%2?ice:gold):'#ffa189')
+     }
+     box(21,52,342,44,'#0b162fec')
+     label(192,80,scene.banner,good?ice:cream,Math.min(16,Math.floor(334/scene.banner.length)))
    }
  }
- box(x-39,228,78,19,ink);box(x-38,229,76,17,active?'#42304d':'#17555c')
- label(x,242,['帳票','照合','締め'][i]+(active?' ×'+active:' ✓'),active?'#ffe1bb':ice,12)
+ c.restore()
 }
 function keyboard(t,typing){
  box(0,272,384,48,'#9d5954');box(0,276,384,44,'#e29b67')
@@ -325,22 +313,36 @@ function keyboard(t,typing){
  box(36,283,39,26,'#8a5359');box(33,281,39,26,'#ffe98d')
  for(let i=0;i<3;i++)box(39,288+i*5,23-i*5,2,'#b57856')
 }
-export function draw(canvas,s,t,r,progress,morning){
- c=canvas.getContext('2d')
- room(t,s,r,progress,morning)
- keyboard(t,progress<1)
- box(11,135,362,143,ink);box(14,138,356,137,'#596084')
- box(18,142,348,128,'#0d1c36')
- for(let i=0;i<17;i++)box(24+i*21,146,1,120,'#192845')
- for(let i=0;i<6;i++)box(22,150+i*21,340,1,'#192845')
- box(25,151,334,20,'#662f4f')
- label(192,165,s.end&&s.end!=='closed'&&!r?'旧基盤  クルミ   OFFLINE':'旧基盤  クルミ', '#ffbd98',12)
- box(25,250,334,17,'#145061')
- for(let i=0;i<3;i++)moduleView(82+110*i,i,s,t,r,progress)
- label(192,263,'新基盤  アオバ',ice,12)
- if(r?.moved>=0&&progress<1){
-   box(22,240-progress*88,340,3,'#93ffeac0')
-   label(192,191,'切り離し成功',ice,16)
+
+// Taller screens show more of my desk. Keep the skyline unscaled on compact phones.
+function terminal(height,s,scene,t){
+ if(height<=150)return
+ box(0,150,384,height-150,'#4e587e')
+ if(height>=240){
+   const h=height-204
+   box(10,147,364,h+10,ink);box(13,150,358,h+4,'#667397')
+   box(17,153,350,h-2,'#0d1c36')
+   for(let i=0;i<(h-16)/9;i++){
+     const y=161+i*9
+     box(24,y,7,4,'#425b81')
+     box(38+(i%3)*8,y,23+i*7%52,4,i%3?ice:'#d48bf9')
+     box(118,y,i%2?18:25,4,gold)
+     box(149,y,i*11%27,4,'#7896c9')
+   }
+   const cy=152+h/2
+   box(191,158,1,h-12,'#32476a')
+   label(277,cy-1,s.end?'ひとふで':scene.boss?'切り替え作業中':'瀬川の作業端末',ice,12)
+   label(277,cy+16,s.end==='quiet'?'印刷完了':s.end?'業務終了':scene.status,cream,11)
+   const n=Math.min(7,Math.ceil(s.debt/3))
+   for(let i=0;i<n;i++){
+     const x=30+i*23
+     for(let j=0;j<h-10;j++)box(x+9*Math.sin(j*.14+i+t),158+j,2,1,'#f27378')
+   }
  }
- box(350,271,9,2,ice)
+ c.save()
+ c.translate(0,Math.max(150,height-48))
+ c.scale(1,Math.min(1,(height-150)/48))
+ c.translate(0,-272)
+ keyboard(t,!s.end&&!!scene.result)
+ c.restore()
 }
