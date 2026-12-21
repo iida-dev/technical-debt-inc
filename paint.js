@@ -20,8 +20,20 @@ function sprite(rows,palette,x,y,k=1){
   if(palette[key])box(x+j*k,y+i*k,k,k,palette[key])
  }))
 }
-const jackets=['#9b66ce','#ea5264','#28ab9d','#e99b29','#478ace','#db6496','#6273c3','#4097ba']
-const hair=['#d2d2e5','#ff9464','#5ca4df','#efaa4d','#995349','#9bbe54','#bba1ef','#d8c079']
+const jackets=['#542e64','#9e3346','#158175']
+const hair=['#c4c6d7','#62525f','#324675']
+const veteran=[
+ '.....#######...',
+ '...##ffllfff#..',
+ '..#hfffffffff#.',
+ '.#hhfffffffffh#',
+ '.#hhsssssssssh#',
+ '.#hsffffffffff#',
+ '.#hsffeffffeff#',
+ '.#fsffeffffeff#',
+ '..#foffffffof#.',
+ '...#fffssfff#..',
+ '....########...']
 const head=[
  '.....#####.....',
  '...##hhhhl#....',
@@ -51,15 +63,30 @@ function person(id,x,y,t,k=1,action=false,sad=false){
  c.translate(Math.round(x)-7*k,Math.round(y)-21*k)
  c.scale(k,k)
  const bob=Math.sin(t*4+id*3)>0?0:1
- sprite(suit,pal,0,10)
- sprite(head,pal,0,bob)
- if(id===0||id===2||id===6){
-   box(4,5+bob,9,1,ink)
-   for(const u of [4,9]){box(u,6+bob,4,3,ink);box(u+1,6+bob,2,2,'#caf4ff')}
+ if(id===1){
+   disk(7,15,9,5,ink);disk(7,15,8,4,jackets[1])
+   box(1,15,13,4,'#d8dee9');box(1,18,13,1,ink)
+   box(7,11,2,5,gold);box(3,20,4,1,ink);box(9,20,4,1,ink)
+   sprite(veteran,pal,0,bob)
+   box(2,5+bob,13,2,ink)
+   for(const u of [3,9]){
+     box(u,5+bob,6,4,ink);box(u+1,6+bob,4,2,'#c9e7f4')
+     box(u+3,6+bob,1,2,ink)
+   }
+   box(7,0+bob,1,2,hair[1])
+ }else{
+   sprite(suit,pal,0,10);sprite(head,pal,0,bob)
+   if(id===0){
+     box(4,5+bob,9,1,'#955832')
+     for(const u of [4,9]){box(u,6+bob,4,3,'#94522f');box(u+1,6+bob,2,2,gold)}
+     box(6,9+bob,5,1,'#817792')
+     box(7,12,2,4,gold);box(11,13,2,1,gold)
+   }else{
+     box(1,4+bob,2,4,ink);box(0,5+bob,2,3,ice)
+     box(6,10,1,5,ice);box(9,10,1,5,ice);box(6,14,4,3,cream)
+     box(7,15,2,1,'#218792')
+   }
  }
- if(id===1||id===7){box(0,3,2,6,ink);box(1,1,3,2,ink);box(0,6,3,4,jackets[id]);box(2,10,4,1,ink)}
- if(id===2||id===5){box(1,3+bob,3,2,gold);box(2,2+bob,1,4,cream)}
- if(id===3||id===4){disk(2,3+bob,2,2,ink);disk(2,3+bob,1,1,jackets[id]);box(3,3+bob,2,1,cream)}
  if(Math.sin(t*2.3+id)>.978||action){
    for(const u of [6,10]){box(u,6+bob,1,2,pal.f);box(u-1,7+bob,2,1,ink)}
  }
@@ -237,17 +264,19 @@ function room(t,s,scene){
  for(const [i,x] of [86,169,286].entries()){
    disk(x,131,25,4,'#566087')
    box(x-13,96,22,24,ink);box(x-11,98,18,22,'#3b4b73')
-   const walking=i===2?Math.sin(t*1.45)*25:0
-   const happy=i===2&&scene.result?.money>0
-   person(i===2?3:i,x-6+walking,114+Math.sin(t*9)*Number(i===2)*2,t,2.05,happy,!!s.end&&s.end!=='quiet')
-   if(i!==2){
-    c.save();c.translate(x,114);c.scale(1.45,1.35);desk(0,0,i,t,true);c.restore()
+   const walking=i===0?Math.sin(t*1.45)*21:0
+   const happy=i===0&&scene.result?.money>0
+   person(i,x-6+walking,114+Math.sin(t*9)*Number(i===0)*2,t,i===1?2.3:2.05,happy,!!s.end&&s.end!=='quiet')
+   if(i!==0){
+    c.save();c.translate(x,114);c.scale(1.45,1.35);desk(0,0,i===2?1:0,t,true);c.restore()
    }
-   if(scene.who===i&&!s.end)label(x,62,'▼',gold,14)
+   if(scene.actor===i&&!s.end)label(x,62,'▼',gold,14)
  }
+ c.save();c.translate(-202,0)
  box(249,115,74,15,ink);box(251,117,70,11,'#aa686a');box(247,112,78,6,'#ffcf91')
  box(263,109,15,5,cream);box(307,105,8,9,ice)
  for(let i=0;i<Math.min(4,s.owned.length);i++)star(257+i*11,99,4,gold)
+ c.restore()
  const ringing=!s.end&&scene.boss&&scene.power>0
  if(ringing&&Math.sin(t*8)>0)label(219,55,'☎',gold,17)
  // A small office printer. The ordinary weekly print run repeats on Monday.
@@ -261,6 +290,23 @@ function room(t,s,scene){
    for(let j=0;j<4;j++)if(height>4*j+3)box(343,117+4*j,15-j*2,1,'#677594')
  }
 }
+// New problems drop onto the nearest desks. Above 144, the same crowd grows.
+const perches=[[23,141],[358,143],[122,143],[224,140],[318,137],[53,86],[250,80],[195,65],[330,66],[114,60],[18,60],[363,76],[282,54],[144,88],[76,145],[254,145],[203,144],[129,101],[51,140],[305,85],[219,85],[100,97],[20,101],[357,111]]
+function crowd(t,debt,from,progress){
+ const count=n=>Math.min(perches.length,Math.ceil(n/6))
+ const old=count(from),now=count(debt)
+ for(let i=0;i<Math.max(old,now);i++){
+   const [x,y]=perches[i]
+   const leaving=i>=now
+   const entering=i>=old
+   const p=Math.max(0,Math.min(1,progress*1.6-(i%5)*.14))
+   if(leaving&&p>=1)continue
+   const dy=entering?-120*(1-p)**2:leaving?-25*p:0
+   const size=(leaving?1-p:1)*(1+Math.min(.5,debt/420))
+   monster({id:[0,4,1,2,3][i%5],severity:1},x,y+dy,t+i,size*(i%5===0?1.28:1))
+   if(leaving||entering&&p<1)star(x+12,y+dy-12,3,leaving?ice:gold)
+ }
+}
 export function draw(canvas,s,scene,t){
  c=canvas.getContext('2d')
  c.save()
@@ -268,8 +314,10 @@ export function draw(canvas,s,scene,t){
  if(result&&result.hp<0&&progress<.35)c.translate(Math.round(Math.sin(t*80)*2),0)
  room(t,s,scene)
  terminal(canvas.height,s,scene,t)
+ if(s.end)c.globalAlpha=.6
+ crowd(t,scene.to??s.debt,scene.from??s.debt,progress)
+ c.globalAlpha=1
  if(!s.end){
-   const n=Math.min(3,1+Math.floor(s.debt/7))
    if(boss){
      box(0,0,384,150,power?'#57173488':'#16475455')
      for(let i=0;i<9;i++){
@@ -278,11 +326,21 @@ export function draw(canvas,s,scene,t){
      }
      if(power>0)monster({id:monsterId,severity:3},193,134,t,1.15+Math.min(.36,power/140))
      else {disk(192,79,35,33,'#112847');label(192,92,'✓',ice,40)}
-     label(58,40,power?'危機 '+power:'被害ゼロ',power?'#ffaf7d':ice,17)
-   }else if(s.debt){
-     monster({id:monsterId,severity:n},22+n*13,126,t,1.02)
    }
-   if(result){
+   if(scene.impact&&scene.to>scene.from){
+     const drops=Math.min(17,scene.to-scene.from)
+     for(let i=0;i<drops;i++){
+       const p=Math.max(0,Math.min(1,progress*1.7-i*.039))
+       if(p>0&&p<1)monster({id:[0,1,4][i%3],severity:1},(i*133)%350+17,151*p*p,t+i,1.3)
+     }
+   }
+   if(boss)label(58,40,power?'危機 '+power:'被害ゼロ',power?'#ffaf7d':ice,17)
+   if(scene.impact){
+     if(scene.burst)for(let i=0;i<16;i++)star(192+Math.cos(i*4)*progress*138,82+Math.sin(i*4)*progress*64,2,ice)
+     box(74,4,236,21,'#100f2ddd')
+     label(192,19,scene.banner,scene.burst?ice:'#ffb58b',12)
+   }
+   if(result&&!scene.impact){
      const good=burst||result.asset||result.debt<0
      for(let i=0;i<22;i++){
        const a=i*2.4,dist=progress*(i%6*23+35)
@@ -331,9 +389,9 @@ function terminal(height,s,scene,t){
    }
    const cy=152+h/2
    box(191,158,1,h-12,'#32476a')
-   label(277,cy-1,s.end?'ひとふで':scene.boss?'切り替え作業中':'瀬川の作業端末',ice,12)
+   label(277,cy-1,s.end?'ひとふで':scene.boss?'切り替え作業中':'飯田の作業端末',ice,12)
    label(277,cy+16,s.end==='quiet'?'印刷完了':s.end?'業務終了':scene.status,cream,11)
-   const n=Math.min(7,Math.ceil(s.debt/3))
+   const n=Math.min(7,Math.ceil((scene.to??s.debt)/18))
    for(let i=0;i<n;i++){
      const x=30+i*23
      for(let j=0;j<h-10;j++)box(x+9*Math.sin(j*.14+i+t),158+j,2,1,'#f27378')

@@ -1,4 +1,4 @@
-import {start,options,advance,act} from './guild.mjs'
+import {start,options,advance,act,order,stock,total} from './guild.mjs'
 import {assets} from './content.mjs'
 export function choose(s,strategy){
  const choices=options(s)
@@ -12,21 +12,54 @@ export function choose(s,strategy){
   return {i,value:goal+(c.fatal?-1000:0)}
  }).sort((a,b)=>b.value-a.value)[0].i
 }
-export function run(seed,strategy){
+export function shopChoice(s,strategy){
+ const items=stock(s)
+ const afford=i=>items[i]?.allowed&&s.cash-items[i].price>23
+ if(['売上','適応','資金'].includes(strategy))return -1
+ if(s.hp<37&&afford(2))return 2
+ if(strategy==='改善')return afford(3)?3:-1
+ if(strategy==='休息')return afford(2)?2:-1
+ if(strategy==='自動化'&&afford(0))return 0
+ if(afford(1)&&assets[items[1].asset].shield[act(s)]>2)return 1
+ return afford(0)?0:-1
+}
+export function run(seed,strategy,alternative){
  const s=start(seed)
- while(!s.end)advance(s,choose(s,strategy))
+ while(!s.end){
+   if(s.meeting)order(s,shopChoice(s,strategy))
+   advance(s,alternative?.turn===s.turn?alternative.index:choose(s,strategy))
+ }
  return s
 }
+// Check failed schedules by replaying with one different weekly choice.
+// This uses hindsight and is not counted as a player strategy.
+function canRecover(seed){
+ for(const strategy of ['資産','先読み','自動化']){
+   for(let turn=0;turn<total;turn++)for(let index=0;index<3;index++){
+     const s=run(seed,strategy,{turn,index})
+     if(!['closed','burnout'].includes(s.end))return true
+   }
+ }
+ return false
+}
 if(import.meta.main){
+ console.log('方針 / 結末 / 生存時の平均負債 / 負債ゼロで生存 / 購入回数')
  const survivors=new Set()
  for(const name of ['売上','休息','改善','資産','適応','資金','自動化','先読み']){
    const ends={quiet:0,survived:0,partial:0,closed:0,burnout:0}
+   let debt=0,zero=0,buy=0
    for(let seed=1;seed<=1000;seed++){
-     const {end}=run(seed,name)
+     const {end,debt:d,log}=run(seed,name)
+     buy+=log.filter(r=>r.order?.money).length
      ends[end]++
-     if(end!=='closed'&&end!=='burnout')survivors.add(seed)
+     if(end!=='closed'&&end!=='burnout'){survivors.add(seed);debt+=d;if(!d)zero++}
    }
-   console.log(name,ends)
+   console.log(name,ends,Math.round(debt/(1000-ends.closed-ends.burnout)),zero,buy)
  }
- console.log("少なくとも1方針で生存",survivors.size)
+ console.log('少なくとも1方針で生存',survivors.size)
+ const unresolved=[]
+ for(let seed=1;seed<=1000;seed++){
+   if(!survivors.has(seed)&&!canRecover(seed))unresolved.push(seed)
+ }
+ console.log('一手変更後にも生存未確認のシード',unresolved)
 }
