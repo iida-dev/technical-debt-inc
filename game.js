@@ -74,6 +74,7 @@ function welcome(){
 function log(){
  return s.log.slice().reverse().map(r=>{
    const extra=[]
+   if(r.boss)extra.push('攻撃 '+r.boss.base+' ＋ 負債 '+r.boss.extra+' → 被害 '+r.boss.power)
    if(r.opening)extra.push('予告 ・ '+r.opening.title+'　負債 +'+r.opening.added)
    if(r.side)extra.push(crew[r.side.who].name+' ・ '+r.side.title+' '+delta(r.side))
    if(r.order)extra.push('経費 ・ '+r.order.label+(r.order.money?delta(r.order):''))
@@ -85,16 +86,17 @@ function threat(){
  show(bosses[act(s)].title,'<p>現在の想定被害　'+f.power+'</p>'+
  row(s.opening.issue,'負債 +'+s.opening.shock)+
  s.opening.steps.map(v=>row(assets[v.id].name,'負債 '+signed(-v.blocked))).join('')+
+ '<small>負債6につき攻撃+1。80を超えた分はさらに4につき+1（各切り上げ）。3択の「被害→」は選択直後の見込みです。</small>'+
  row('章頭に確定した負債','+'+s.opening.added)+'<h3>章末の見込み</h3>'+row('基本被害',f.base)+row('現在の負債 '+s.debt,'+'+f.extra)+
  f.steps.map(v=>row(assets[v.id].name,'被害 '+signed(-v.value))).join('')+
  '<small>自力で対応すると被害分のHPを消費。外注なら1.35倍の万円。一部停止ならHP32%分と費用42%分、負債+4。端数は切り上げます。</small>'+
  '<h3>今章に効く資産</h3>'+Object.entries(assets).filter(([,a])=>a.shield[act(s)]>0).sort((a,b)=>b[1].shield[act(s)]-a[1].shield[act(s)]).map(([id,a])=>
  row((s.owned.includes(id)?'✓ ':'')+a.name,'−'+a.shield[act(s)])).join(''))
 }
-function delta(c){
+function delta(c,preview=""){
  const fields=[[c.hp,'HP',''],[c.money,'','万'],[c.debt,'負債','']]
  return '<small>'+fields.map(([n,a,b],i)=>n?'<span class="'+((i===2?-n:n)>0?'gain':'loss')+'">'+a+signed(n)+b+'</span>':'').join(' ')+
- (c.fatal?'<b class="loss">終了</b>':'')+(!c.hp&&!c.money&&!c.debt?'消耗なし':'')+'</small>'
+ (c.fatal?'<b class="loss">終了</b>':'')+(!c.hp&&!c.money&&!c.debt?'消耗なし':'')+preview+'</small>'
 }
 function say(who,title,text){
  $('story').innerHTML='<canvas width="27" height="27"></canvas><div><h2>'+title+'</h2><p><b>'+crew[faces[who]].name+'　</b>'+text+'</p></div>'
@@ -143,16 +145,20 @@ function settle(index){
  dialog.close();save();render()
  if(!scene.impact){scene.from=prior;scene.to=s.debt}
 }
-function render(){
+function render(showEnding=true){
  clearTimeout(timer)
  const event=encounter(s),b=bosses[act(s)],f=forecast(s)
  scene={status:'ひとふで',boss:!!event.boss,monsterId:b.monster,actor:faces[event.who],power:f.power,start:performance.now()}
  document.querySelector('time').textContent='ACT '+(act(s)+1)+'　'+(s.turn%length+1)+' / '+length
  stats(s);belt()
- $('warning').className=event.boss?'danger':''
- $('warning').innerHTML='<span>◆ '+b.title+'</span><span>'+(s.end?'記録':(until(s)?'あと'+until(s)+'週':'今週')+' ・ 被害 '+f.power)+' ›</span>'
+ $('warning').className=event.boss||s.debt>80?'danger':''
+ $('warning').innerHTML='<span>◆ '+b.title+'</span><span>'+(until(s)?'あと'+until(s)+'週':'今週')+'　負債攻撃 +'+f.extra+' ／ 被害 '+f.power+' ›</span>'
  $('choices').className=''
  if(s.end){
+   if(showEnding)return epilogue()
+   $('warning').className=''
+   $('warning').innerHTML='<span>◆ END　'+ends[s.end][0]+'</span><span>仕事の記録 ›</span>'
+   $('belt').innerHTML=button('replay','▶　エンディングをもう一度')
    const [title,text]=ends[s.end]
    const last=s.log.at(-1)
    const quiet=['いつもの朝','異常なし、ログ一行','少しぬるいコーヒー']
@@ -183,8 +189,10 @@ function render(){
 
  $('choices').innerHTML=options(s).map((c,i)=>{
    const name=c.asset&&assets[c.asset].name
+   const next=event.boss?f:forecast({...s,debt:s.debt+c.debt,owned:c.asset?[...s.owned,c.asset]:s.owned})
+   const preview=next.power===f.power?'':'<b class="'+(next.power<f.power?'gain':'loss')+'">被害→'+next.power+'</b>'
    return '<div class="choice '+(c.fatal?'fail':'')+'"><button data-choice="'+i+'"><i>'+(i+1)+'</i><span><strong>'+c.label+'</strong>'+
-    (name&&name!==c.label?'<em>＋'+name+'</em>':'')+delta(c)+'</span></button>'+(name?assetButton(c.asset):'')+'</div>'
+    (name&&name!==c.label?'<em>＋'+name+'</em>':'')+delta(c,preview)+'</span></button>'+(name?assetButton(c.asset):'')+'</div>'
  }).join('')
 }
 function thought(r){
@@ -212,7 +220,7 @@ function animate(steps){
    if(!step)return render()
    const {title,who=3,text,from,to,hot,ms=950}=step
    scene={...scene,actor:faces[who],banner:title,from,to,ms,impact:true,
-     result:step.result,burst:!!hot,power:step.power??scene.power,start:performance.now()}
+     absorb:step.absorb,result:step.result,burst:!!hot,power:step.power??scene.power,start:performance.now()}
    stats(step.stats||s)
    belt(hot)
    say(who,title,text)
@@ -252,6 +260,10 @@ function play(i){
  const steps=[]
  const body='<h2>'+r.label+'</h2>'+delta(r)
  if(r.boss){
+   const {base,extra}=r.boss
+   steps.push({title:'負債を吸収！　攻撃 +'+extra,absorb:extra,power:base+extra,
+     text:before.debt>80?'あの場しのぎ、全部まとめて今日返すんか……。':'直しといた分だけ、軽く済んだか。',
+     ms:1450,stats:before,body:'<h2>基本 '+base+' ＋ <span class="loss">負債 '+extra+'</span> ＝ '+(base+extra)+'</h2><p>蓄積した負債 '+before.debt+' が攻撃に加算</p>'})
    for(const v of r.boss.steps)steps.push({title:assets[v.id].name+'　被害 '+signed(-v.value),
      hot:v.id,power:v.power,text:'残る被害は '+v.power+'。',ms:500,stats:before,body})
  }else if(r.ids.length){
@@ -262,6 +274,33 @@ function play(i){
    text:thought(r),hot:r.asset,from:before.debt,to:s.debt,result:r,body})
  animate(steps)
 }
+// A last exchange at the office, then a close-up of what Iida left behind.
+function epilogue(){
+ const last=s.log.at(-1)
+ const [title]=ends[s.end]
+ const [clock,who,line,reply]={
+   quiet:['08:59',1,'飯田くん、印刷しといたよ。いつものとこ。','……よし。'],
+   survived:['09:00',0,'一枚目、出たで！ 飯田、今日はもう帰れ。','朝日って、モニター越しでもまぶしいな。'],
+   partial:['09:12',1,'空いた欄、今日は僕が手で書いとくよ。','印刷はできた。一本、電話をかけなきゃ。'],
+   closed:['18:00',0,'最後の給料、振り込んだで。鍵、閉めよか。','バックアップの名前に、明日の日付を入れかけた。'],
+   burnout:['19:40',1,'引き継ぎ、読んだよ。あとは僕に任せて。','社員証って、こんなに軽かったんや。']
+ }[s.end]
+ const memory=last.boss?'基本 '+last.boss.base+' ＋ 負債 '+last.boss.extra+' → 被害 '+last.boss.power:'最後の仕事　'+last.label
+ const cleaned=s.log.reduce((n,r)=>n+Math.max(0,-r.debt)+(r.order?.debt?-r.order.debt:0),0)
+ function cut(index){
+   clearTimeout(timer)
+   if(index===2)return render(false)
+   scene={film:index?'detail':'office',start:performance.now(),next:()=>cut(index+1)}
+   $('warning').className='credits'
+   $('warning').innerHTML='<span>EPILOGUE　／　'+s.log.length+'週目</span><span>'+clock+'</span>'
+   $('belt').innerHTML='<span class="gold">'+memory+'</span>'
+   say(index?3:who,index?title:last.title,index?reply:line)
+   $('choices').className='running credits'
+   $('choices').innerHTML='<small>技術的負債株式会社　／　飯田の仕事ノート</small><h2>'+ (index?title:clock)+'</h2><p>'+(index?'開発資産 '+s.owned.length+'件　解消した負債 '+cleaned:'第'+s.log.length+'週　'+last.label)+'</p>'+button('continue',index?'仕事を終える　▶':'次へ　▶')+button('skip','演出をスキップ')
+   timer=setTimeout(scene.next,index?4100:3000)
+ }
+ cut(0)
+}
 function restart(seed){
  s=start(seed);save();dialog.close();welcome()
 }
@@ -269,6 +308,12 @@ document.addEventListener('click',e=>{
  const el=e.target.closest('button')
  if(!el)return
  const cmd=el.dataset.cmd||el.id
+ if(cmd==='replay')return epilogue()
+ if(scene.film){
+   if(cmd==='skip')render(false)
+   else if(cmd==='screen'||cmd==='continue')scene.next()
+   return
+ }
  if(scene.impact){if(cmd==='skip'||cmd==='screen')render();return}
  if(el.dataset.item!==undefined)return invoice(Number(el.dataset.item))
  if(cmd==='pass')return settle(-1)

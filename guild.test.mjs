@@ -98,7 +98,7 @@ test('表示した選択コスト、獲得資産、危機の内訳が実際の�
  }
 })
 test('五つの結末と再現用シード',()=>{
- for(const [strategy,seed,end] of [['売上',1,'burnout'],['休息',1,'closed'],['先読み',1,'survived'],['資産',10,'quiet'],['自動化',1,'partial']]){
+ for(const [strategy,seed,end] of [['売上',1,'burnout'],['休息',1,'closed'],['先読み',4,'survived'],['資産',2,'quiet'],['自動化',2,'partial']]){
    assert.equal(run(seed,strategy).end,end)
  }
 })
@@ -176,7 +176,7 @@ test('章頭の負債は獲得済みの資産で抑制、後からの投資は�
  assert.equal(forecast(s).power,power-15)
  assert.equal(s.debt,77)
 })
-test('残金8万円、負債を背負う小口改修だけが会社を救う',()=>{
+test('残金12万円、負債を背負う小口改修だけが会社を救う',()=>{
  const s=start(1)
  while(s.turn<11){
    if(s.meeting)order(s,shopChoice(s,'先読み'))
@@ -184,8 +184,51 @@ test('残金8万円、負債を背負う小口改修だけが会社を救う',()
    advance(s,choose(s,'先読み'))
  }
  prepare(s)
- assert.equal(s.cash,8)
+ assert.equal(s.cash,12)
  const safe=options(s).filter(c=>!c.fatal)
  assert.deepEqual(safe.map(c=>[c.money,c.debt]),[[5,1]])
- assert.equal(run(1,'先読み').end,'survived')
+ assert.equal(run(1,'先読み').end,'partial')
+})
+
+test('負債80超は追加攻撃。資産の軽減前に加算し、3通りの復旧費すべてに反映',()=>{
+ const s=prepare(start(1))
+ s.turn=20
+ s.owned=['modern']
+ for(const [debt,extra] of [[0,0],[80,14],[81,15],[120,30],[180,55]]){
+   s.debt=debt
+   const f=forecast(s)
+   assert.equal(f.extra,extra)
+   const damage=34+extra-15
+   assert.equal(f.power,damage)
+   const [self,outsource,stop]=options(s)
+   assert.equal(self.hp,-damage)
+   assert.equal(outsource.money,-Math.ceil(damage*1.35))
+   assert.equal(stop.hp,-Math.ceil(damage*.32))
+   assert.equal(stop.money,-Math.ceil(damage*.42))
+ }
+})
+
+test('最終週直前の改修で、同じ装備でも致命傷を回避できる',()=>{
+ const s=prepare(start(1))
+ s.turn=19;s.debt=120;s.hp=42;s.cash=50;s.owned=['modern']
+ s.route[19]={kind:'rest',index:2,offers:[]}
+ const before=forecast(s)
+ assert.equal(before.power,49)
+ advance(s,1)
+ assert.equal(s.debt,109)
+ assert.equal(forecast(s).power,46)
+ assert.equal(options({...s,debt:120})[0].fatal,true)
+ assert.equal(options(s)[0].fatal,false)
+ advance(s,0)
+ assert.equal(s.end,'survived')
+})
+
+test('シード233でも初週と翌週に2番を選んでから資産重視で生存可能',()=>{
+ const s=start(233)
+ while(!s.end){
+   if(s.meeting)order(s,shopChoice(s,'資産'))
+   prepare(s)
+   advance(s,s.turn<2?1:choose(s,'資産'))
+ }
+ assert.equal(s.end,'survived')
 })

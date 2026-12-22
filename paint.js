@@ -292,11 +292,16 @@ function room(t,s,scene){
 }
 // New problems drop onto the nearest desks. Above 144, the same crowd grows.
 const perches=[[23,141],[358,143],[122,143],[224,140],[318,137],[53,86],[250,80],[195,65],[330,66],[114,60],[18,60],[363,76],[282,54],[144,88],[76,145],[254,145],[203,144],[129,101],[51,140],[305,85],[219,85],[100,97],[20,101],[357,111]]
-function crowd(t,debt,from,progress){
+function crowd(t,debt,from,progress,absorb){
  const count=n=>Math.min(perches.length,Math.ceil(n/6))
  const old=count(from),now=count(debt)
  for(let i=0;i<Math.max(old,now);i++){
-   const [x,y]=perches[i]
+   let [x,y]=perches[i]
+   if(absorb){
+     const pull=Math.min(1,Math.max(0,(progress*1.65-i*.02)))**2
+     x+=(192-x)*pull
+     y+=(84-y)*pull-Math.sin(pull*Math.PI)*35
+   }
    const leaving=i>=now
    const entering=i>=old
    const p=Math.max(0,Math.min(1,progress*1.6-(i%5)*.14))
@@ -315,17 +320,22 @@ export function draw(canvas,s,scene,t){
  room(t,s,scene)
  terminal(canvas.height,s,scene,t)
  if(s.end)c.globalAlpha=.6
- crowd(t,scene.to??s.debt,scene.from??s.debt,progress)
+ crowd(t,scene.to??s.debt,scene.from??s.debt,progress,scene.absorb)
  c.globalAlpha=1
+ if(scene.film)endingShot(scene,s.end,t,canvas.height)
  if(!s.end){
    if(boss){
+     const charge=scene.absorb?Math.min(1,progress*1.25):1
+     const attack=power-Math.round((scene.absorb||0)*(1-charge))
      box(0,0,384,150,power?'#57173488':'#16475455')
      for(let i=0;i<9;i++){
        const y=135-(t*43+i*29)%140
        box(i*47+4,y,2,9,power?'#ff7966':'#61ffe4')
      }
-     if(power>0)monster({id:monsterId,severity:3},193,134,t,1.15+Math.min(.36,power/140))
+     if(power>0)monster({id:monsterId,severity:3},193,134,t,1.15+Math.min(.36,attack/140)+(scene.absorb ? .22*charge : 0))
      else {disk(192,79,35,33,'#112847');label(192,92,'✓',ice,40)}
+     label(58,40,attack?'攻撃 '+attack:'被害ゼロ',attack?'#ffaf7d':ice,17)
+     if(scene.absorb&&charge===1)box(0,0,384,150,'#ff774422')
    }
    if(scene.impact&&!result&&scene.to>scene.from){
      const drops=Math.min(17,scene.to-scene.from)
@@ -334,7 +344,6 @@ export function draw(canvas,s,scene,t){
        if(p>0&&p<1)monster({id:[0,1,4][i%3],severity:1},(i*133)%350+17,151*p*p,t+i,1.3)
      }
    }
-   if(boss)label(58,40,power?'危機 '+power:'被害ゼロ',power?'#ffaf7d':ice,17)
    if(scene.impact&&!result){
      if(scene.burst)for(let i=0;i<16;i++)star(192+Math.cos(i*4)*progress*138,82+Math.sin(i*4)*progress*64,2,ice)
      box(74,4,236,21,'#100f2ddd')
@@ -402,5 +411,65 @@ function terminal(height,s,scene,t){
  c.scale(1,Math.min(1,(height-150)/48))
  c.translate(0,-272)
  keyboard(t,!s.end&&!!scene.result)
+ c.restore()
+}
+
+// Letterboxed cutaways on the same pixel grid as the office.
+function endingShot(scene,end,t,height){
+ const p=scene.morning
+ const failed=end==='closed'||end==='burnout'
+ if(scene.film==='office'){
+   box(0,0,384,height,failed?'#30143f77':'#ffb55b30')
+   if(end==='closed'){
+     for(let n=0;n<10;n++){
+       const y=150*p-n*15
+       box(0,y-15,384,15,'#263458');box(0,y-14,384,3,'#455278')
+     }
+   }
+   box(0,0,384,10,ink);box(0,height-10,384,10,ink)
+   return
+ }
+ box(0,0,384,height,'#07132ddd')
+ c.save()
+ c.translate(192,Math.round(height/2))
+ const scale=Math.min(1.8,height/150)
+ c.scale(scale,scale)
+ disk(0,50,79,7,'#060d22')
+ if(end==='burnout'){
+   c.translate(0,-80*(1-p)**3)
+   c.rotate((1-p)*.28-.08)
+   box(-68,-39,136,85,ink);box(-65,-36,130,79,'#f9eac8')
+   box(-65,-36,130,15,'#5875bd')
+   box(-55,-13,45,48,'#afcbe9')
+   person(2,-32,31,0,2)
+   label(27,3,'飯 田',cream,18);label(27,25,'DEV  03',ice,11)
+   box(-12,-52,24,22,ink);box(-9,-48,18,14,'#859fbb')
+   box(-6,-46,12,5,ink)
+ }else if(end==='closed'){
+   box(-53,-49,106,96,ink);box(-50,-46,100,90,'#647caf')
+   box(-36,-46,68,34,'#bbc7df');box(6,-42,14,25,ink)
+   box(-41,-4,82,48,'#fff3d3');box(-41,-4,82,9,'#db7169')
+   label(0,21,'ひとふで',cream,13)
+   box(-32,29,64,5,'#273959');box(-32,29,p*64,5,'#43b89e')
+ }else{
+   const partial=end==='partial'
+   box(-56,-55,112,54,ink);box(-53,-52,106,50,'#fff9df')
+   box(-81,-40,162,71,ink);box(-78,-37,156,64,'#8ea5c9')
+   box(-78,-37,156,20,'#cfdef0');box(-73,-34,146,4,'#f9f7ea')
+   box(-61,-14,122,35,ink);box(62,-29,10,6,partial?'#fd7266':ice)
+   const feed=Math.round(66*p)
+   c.save();c.beginPath();c.rect(-54,-9,108,feed);c.clip()
+   c.translate(0,feed-66)
+   box(-52,-9,104,66,'#fff9e4')
+   label(0,8,'請 求 書',cream,12)
+   for(let i=0;i<4;i++){
+     box(-42,16+i*10,50-i*4,3,'#667391')
+     if(!partial)box(18,16+i*10,24,3,'#667391')
+   }
+   if(partial)box(16,14,29,39,'#ffb090')
+   c.restore()
+   if(end==='survived'&&p>.7)label(27,45,'復旧',gold,16)
+ }
+ if(!failed&&end!=='partial')for(let i=0;i<6;i++)star((i%2?1:-1)*(85+i*4),-40+i*16,2+Math.round(Math.sin(t*4+i)),i%2?ice:gold)
  c.restore()
 }
