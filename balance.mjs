@@ -1,14 +1,12 @@
-import {start,options,advance,settleNext,act,order,stock,total} from './guild.mjs'
-import {assets} from './content.mjs'
+import {start,options,advance,settleNext,order,stock,total} from './guild.mjs'
 export function choose(s,strategy){
  const choices=options(s)
  return choices.map((c,i)=>{
-  const cover=c.asset?assets[c.asset].shield[act(s)]:0
   const score= c.hp*(s.hp<35?1.7:1)+c.money*(s.cash<32?1.5:.85)-c.debt*2.4+
-   (c.asset?7+cover*.65:0)
+   (c.asset?7:0)
   const goal={売上:c.money,休息:c.hp,改善:-c.debt+(c.asset?2:0),適応:score,
    資産:score+(c.asset?18:0),資金:score+c.money*.18+(c.asset?6:0),自動化:score+(['test','ci','ai','review'].includes(c.asset)?15:0),
-   先読み:score+(c.asset?assets[c.asset].shield.slice(act(s)).reduce((a,b)=>a+b,0)*.6:0)}[strategy]
+   先読み:score-c.debt*1.5}[strategy]
   return {i,value:goal+(c.fatal?-1000:0)}
  }).sort((a,b)=>b.value-a.value)[0].i
 }
@@ -20,7 +18,8 @@ export function shopChoice(s,strategy){
  if(strategy==='改善')return afford(3)?3:-1
  if(strategy==='休息')return afford(2)?2:-1
  if(strategy==='自動化'&&afford(0))return 0
- if(afford(1)&&assets[items[1].asset].shield[act(s)]>2)return 1
+ if(strategy==='先読み'&&s.debt>=12&&afford(3))return 3
+ if(afford(1))return 1
  return afford(0)?0:-1
 }
 export function run(seed,strategy,alternative){

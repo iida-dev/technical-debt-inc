@@ -16,6 +16,7 @@ time{margin-left:auto;color:var(--gold);font-size:12px;white-space:nowrap}
 #stats>div+div{border-left:1px solid #374567}
 .heading{justify-content:space-between;gap:3px;font-size:11px}
 .heading strong{font-size:18px;line-height:1}
+.debt-open .heading{color:#ff9da6}
 svg{height:19px;width:19px;vertical-align:middle}
 .track{margin-top:6px;background:#303e5e;height:5px;border-radius:2px;overflow:hidden}
 .track i{height:100%;display:block}

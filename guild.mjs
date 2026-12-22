@@ -31,7 +31,7 @@ export function start(seed=Math.floor(Math.random()*4294967296)){
    slot.treat=random()<.5?0:1
    slot.outsource=random()<.5?2:3
  }
- return {seed:seed>>>0,hp:70,cash:62,debt:42,meeting:false,pending:'act',opening:null,side:null,boost:false,owned:[],turn:0,route,log:[],end:''}
+ return {seed:seed>>>0,hp:70,cash:62,debt:0,meeting:false,pending:'act',opening:null,side:null,boost:false,owned:[],turn:0,route,log:[],end:''}
 }
 
 export function encounter(s){
@@ -79,36 +79,21 @@ export function order(s,index){
  return true
 }
 
-// A chapter's announcement changes debt once. Shields against the actual
-// crisis continue to change as the player works and invests during the act.
+// Book newly exposed debt once at the start of the chapter.
 function announce(s){
- const {shock,issue,block,title}=bosses[act(s)]
- const prior=s.debt,steps=[]
- let added=shock
- for(const id of [...s.owned].sort((a,b)=>(block[a]||0)-(block[b]||0))){
-   const blocked=Math.min(added,block[id]||0)
-   if(!blocked)continue
-   added-=blocked
-   steps.push({id,blocked,added})
- }
- s.debt+=added
- return {title,issue,shock,prior,added,steps}
+ const {shock,issue,title}=bosses[act(s)]
+ const prior=s.debt
+ s.debt+=shock
+ return {title,issue,shock,prior,added:shock}
 }
 
 export function debtAttack(debt){
  return Math.ceil(debt/6)+Math.ceil(Math.max(0,debt-80)/4)
 }
 export function forecast(s){
- const i=act(s),base=bosses[i].power
- const extra=debtAttack(s.debt),steps=[]
- let power=base+extra
- for(const id of [...s.owned].sort((a,b)=>assets[a].shield[i]-assets[b].shield[i])){
-   const value=assets[id].shield[i]
-   if(!value)continue
-   power=Math.max(0,power-value)
-   steps.push({id,value,power})
- }
- return {base,extra,steps,power}
+ const extra=debtAttack(s.debt)
+ const base=extra?bosses[act(s)].power:0
+ return {base,extra,power:base+extra}
 }
 
 export function colleagues(s){
@@ -154,8 +139,8 @@ export function settleNext(s){
 }
 
 function crisis(s){
- const {power:p,steps}=forecast(s)
- const ids=steps.map(v=>v.id)
+ const {power:p}=forecast(s)
+ const ids=[]
  if(!p){
    if(act(s)===2)return ['いつも通り起動','ログを見守る','先輩とコーヒー'].map(label=>({label,hp:0,money:0,debt:0,ids}))
    return [
@@ -181,7 +166,7 @@ function work(s,c){
  const used=new Set()
  const pressure=Math.floor(s.debt/25)
  let cost=c.hp<0?-c.hp+pressure:0
- let generated=Math.max(0,c.debt),removed=Math.max(0,-c.debt)
+ let generated=Math.max(0,c.debt),removed=c.debt<0?2-c.debt:0
  let recovered=Math.max(0,c.hp),boost=s.boost
  const guards=[]
  for(const id of s.owned){
@@ -234,7 +219,7 @@ export function advance(s,index){
  s.log.push(result)
  if(!s.hp)s.end='burnout'
  else if(!s.cash)s.end='closed'
- else if(s.turn===total-1)s.end=boss.power===0?'quiet':index===2?'partial':'survived'
+ else if(s.turn===total-1)s.end=s.debt===0?'quiet':index===2?'partial':'survived'
  else{
    s.turn++
    s.side=null
