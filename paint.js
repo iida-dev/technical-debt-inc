@@ -409,7 +409,7 @@ function terminal(height,s,scene,t){
 // Letterboxed cutaways on the same pixel grid as the office.
 function endingShot(scene,end,t,height){
  const p=scene.morning
- const failed=end==='closed'||end==='burnout'
+ const failed=end==='closed'||end==='burnout'||end==='cutover'
  if(scene.film==='office'){
    box(0,0,384,height,failed?'#30143f77':'#ffb55b30')
    if(end==='closed'){
@@ -444,7 +444,7 @@ function endingShot(scene,end,t,height){
    label(0,21,'ひとふで',cream,13)
    box(-32,29,64,5,'#273959');box(-32,29,p*64,5,'#43b89e')
  }else{
-   const partial=end==='partial'
+   const partial=end==='partial'||end==='cutover'
    box(-56,-55,112,54,ink);box(-53,-52,106,50,'#fff9df')
    box(-81,-40,162,71,ink);box(-78,-37,156,64,'#8ea5c9')
    box(-78,-37,156,20,'#cfdef0');box(-73,-34,146,4,'#f9f7ea')

@@ -117,3 +117,8 @@ button:disabled{opacity:.62;cursor:default}
 .result-details small{font-size:12px}
 .result-details .row:last-child{border-top:1px solid #56749e}
 #choices.running .action{flex:none}
+
+.choice [data-choice]{min-height:52px}
+.choice small.applied{color:var(--sky);font-size:10px;margin-top:2px}
+.incident .item.critical{border-color:var(--red)}
+#choices.incident{grid-template-rows:none}
