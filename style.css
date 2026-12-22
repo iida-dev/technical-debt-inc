@@ -74,7 +74,7 @@ header{height:33px}#stats{padding:6px 0}#stats>div{padding:0 7px}
 .running small{font-size:15px}
 .row small{font-size:11px}
 @media(max-width:360px){.choice em{font-size:10px;margin-left:3px}.choice [data-choice]{gap:5px;padding:4px 5px}}
-#story h2 small{font-size:10px;margin-left:8px;color:#885748;white-space:nowrap}
+
 @media(min-height:740px){
   #choices{min-height:242px}
   #story{min-height:98px}
@@ -91,4 +91,18 @@ input{width:100%;font:inherit;font-size:16px;padding:9px;background:#0e1a30;bord
 @media(max-width:360px){
  .team{font-size:10px}.item b,.item strong{font-size:11px}.item small{font-size:10px}
  .heading strong{font-size:15px}
+}
+#warning.credits,.credits{background:#0a1227;color:var(--gold)}
+.credits h2{font-size:24px;letter-spacing:.12em;color:#fff4da}
+.credits [data-cmd=skip]{background:none;border:none;box-shadow:none;font-size:12px;color:#adbed8}
+#belt [data-cmd=replay]{font-size:13px;border:none;margin:0;background:none;color:var(--gold);box-shadow:none}
+.choice small{gap:6px;flex-wrap:wrap}
+.choice small b{white-space:nowrap}
+@media(max-width:360px){
+ #warning{font-size:10px}
+ .choice small{font-size:10px;gap:4px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .credits h2{animation:reveal 1.1s ease-out}
+ @keyframes reveal{from{opacity:0;transform:translateY(6px)}}
 }
