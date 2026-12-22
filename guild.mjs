@@ -39,16 +39,16 @@ export function encounter(s){
  if(kind==='boss')return {...bosses[act(s)],boss:true}
  const pool=offers.filter(id=>!s.owned.includes(id))
  if(kind==='lab')return {title:'社内勉強会',who:1,text:'今週ひとつだけ、現場で試してみよう。',
-   choices:[pool[0]?{label:assets[pool[0]].name,asset:pool[0],hp:3,money:-3,debt:0}
-     :{label:'既存ツールの手順を整理',asset:'',hp:-3,money:8,debt:-4},
-     pool[1]?{label:assets[pool[1]].name,asset:pool[1],hp:-5,money:8,debt:0}
-     :{label:'社内で使い方を共有',asset:'',hp:8,money:0,debt:0},
-     {label:'講習を有料で配信',asset:'',hp:-3,money:24,debt:0}]}
+   choices:[pool[0]?{label:assets[pool[0]].name,asset:pool[0],hp:3,money:-3,debt:0,type:'maintain'}
+     :{label:'既存ツールの手順を整理',asset:'',hp:-3,money:8,debt:-4,type:'refactor'},
+     pool[1]?{label:assets[pool[1]].name,asset:pool[1],hp:-5,money:8,debt:0,type:'maintain'}
+     :{label:'社内で使い方を共有',asset:'',hp:8,money:0,debt:0,type:'rest'},
+     {label:'講習を有料で配信',asset:'',hp:-3,money:24,debt:0,type:'maintain'}]}
  const event=pools[kind][index]
  const choices=event.choices.map(c=>{
    if(!s.owned.includes(c.asset))return c
    // Already solved this problem. Reuse that tool instead of buying it again.
-   return {...c,label:assets[c.asset].name+'を再利用',asset:'',hp:6,money:14,debt:-3}
+   return {...c,label:assets[c.asset].name+'を再利用',asset:'',hp:6,money:14,debt:-3,type:'refactor'}
  })
  return {...event,choices}
 }
@@ -62,7 +62,8 @@ export const expense=s=>weekly+debtLoad(s).money-s.owned.reduce((v,id)=>v+(asset
 export function stock(s){
  if(!s.meeting||s.end)return []
  const slot=s.route[s.turn]
- const items=[slot.stock.find(id=>!s.owned.includes(id)),slot.tools.find(id=>!s.owned.includes(id))]
+ const tool=act(s)===2&&!s.owned.includes('modern')?'modern':slot.tools.find(id=>!s.owned.includes(id))
+ const items=[slot.stock.find(id=>!s.owned.includes(id)),tool]
  return [...items.filter(Boolean).map(id=>({...assets[id],asset:id,price:assets[id].price|| (id==='modern'?31:20)})),
    services[slot.treat],services[slot.outsource]].map(item=>{
     const hp=Math.min(100-s.hp,item.hp||0)
@@ -95,14 +96,24 @@ function announce(s){
  return {title,issue,shock,prior,added:shock}
 }
 
-export function incidentPlan(s){
+const solved=a=>Boolean(a&&a.mode!=='leave')
+function chainDue(s,closing=false){
+ const {hours,chain}=incidents[act(s)]
+ const state=s.incident
+ return state&&!s.owned.includes(chain.prevent)&&(
+   state.chainActive||(!solved(state.actions[chain.source])&&(closing||hours-state.remaining>=chain.after)))
+}
+export function incidentPlan(s,closing=false){
  const plan=incidents[act(s)]
- return {...plan,issues:plan.issues.map(issue=>{
-   const automatic=s.owned.includes(issue.auto)
-   const fast=s.owned.includes(issue.fast)
-   const extra=debtLoad(s).hours
-   return {...issue,automatic,extra,discount:fast?Math.min(2,issue.time+extra-1):0}
- })}
+ const chainActive=Boolean(chainDue(s,closing))
+ const extra=debtLoad(s).hours
+ const issues=chainActive?[...plan.issues,plan.chain.issue]:plan.issues
+ return {...plan,chainActive,issues:issues.map(issue=>({
+   ...issue,automatic:s.owned.includes(issue.auto),extra,
+   discount:s.owned.includes(issue.fast)?Math.min(2,issue.time+extra-1):0,
+   rootLocked:issue.limit!==undefined&&s.debt>issue.limit,
+   canMigrate:s.owned.includes(issue.migrate)
+ }))}
 }
 export function openIncident(s){
  if(s.end||s.pending||s.meeting||until(s))return
@@ -110,29 +121,42 @@ export function openIncident(s){
    const plan=incidentPlan(s)
    s.incident={remaining:plan.hours,actions:plan.issues.map(issue=>issue.automatic?{mode:'auto',id:issue.auto,hours:0,debt:0}:null)}
  }
+ if(chainDue(s))s.incident.chainActive=true
  return s.incident
 }
 export function respond(s,index,mode){
- const issue=incidentPlan(s).issues[index]
- if(!issue||!s.incident||s.end||until(s)||s.incident.actions[index])return
- const hours={root:issue.time+issue.extra-issue.discount,patch:1,leave:0}
+ if(!s.incident||s.end||until(s)||s.incident.actions[index])return
+ const plan=incidentPlan(s),issue=plan.issues[index]
+ if(!issue)return
+ const hours={leave:0}
+ if(!issue.rootLocked)hours.root=issue.time+issue.extra-issue.discount
+ if(!issue.critical)hours.patch=1
+ if(issue.canMigrate)hours.migrate=2
  if(!Object.hasOwn(hours,mode)||hours[mode]>s.incident.remaining)return
  const debt=mode==='patch'?issue.patch:0
- const result={mode,hours:hours[mode],debt,id:mode==='root'&&issue.discount?issue.fast:null}
+ const id=mode==='migrate'?issue.migrate:mode==='root'&&issue.discount?issue.fast:null
+ const result={mode,hours:hours[mode],debt,id}
  s.incident.actions[index]=result
  s.incident.remaining-=result.hours
  s.debt+=debt
+ if(chainDue(s)&&!s.incident.chainActive){
+   s.incident.chainActive=true
+   result.newIssue=plan.chain.issue.name
+ }
  return result
+}
+export function unresolvedIssues(s){
+ return incidentPlan(s,true).issues.filter((_,i)=>!solved(s.incident.actions[i]))
 }
 export function closeIncident(s){
  if(!s.incident||s.end||until(s))return
- const {issues}=incidentPlan(s)
  const {actions,remaining}=s.incident
- const unresolved=issues.filter((_,i)=>!actions[i]||actions[i].mode==='leave')
+ const unresolved=unresolvedIssues(s)
  const loss=unresolved.reduce((v,{loss})=>({
    hp:v.hp+(loss.hp||0),money:v.money+(loss.money||0),debt:v.debt+(loss.debt||0),sales:v.sales+(loss.sales||0)
  }),{hp:0,money:0,debt:0,sales:0})
  const boss={actions,remaining,unresolved:unresolved.map(issue=>issue.name),sales:loss.sales,
+   critical:unresolved.some(issue=>issue.critical),
    patchDebt:actions.reduce((n,a)=>n+(a?.debt||0),0)}
  s.salesLoss=(s.salesLoss||0)+loss.sales
  s.incident=null
@@ -184,26 +208,21 @@ export function settleNext(s){
  return s.side
 }
 
-// Conditions always inspect the printed amounts, before expenses and bonuses.
-const matches={
- clean:c=>c.debt<0, safe:c=>c.debt<=0, paid:c=>c.money>0,
- unpaid:c=>c.money<=0, large:c=>c.money>=20,
- asset:c=>!!c.asset, tired:(_,s)=>s.hp<=35
+function limitFor(s,c){
+ const limit=c.type==='develop'?32:c.type==='refactor'&&c.hp<=-10?48:null
+ return limit===null?null:limit+s.owned.reduce((n,id)=>n+(assets[id].effect.freedom||0),0)
 }
 function work(s,c){
  const load=debtLoad(s)
- const shortcut=c.debt>0
  const damage=c.hp<0?load.hp:0
- const overhead=shortcut?Math.floor(load.money/2):load.money
- const extraSales=shortcut&&c.money>0?Math.min(8,load.money):0
- const salesLost=Math.min(Math.max(0,c.money),s.salesLoss||0)
- const debtPressure={hp:-damage,money:-load.money,debt:0}
- const tradeoff={hp:shortcut?Math.ceil(damage/2):0,money:extraSales+load.money-overhead,debt:0}
+ const overhead=c.escape?0:load.money
+ const salesLost=c.escape?0:Math.min(Math.max(0,c.money),s.salesLoss||0)
+ const debtPressure={hp:-damage,money:-overhead,debt:0}
  const base={hp:c.hp,money:c.money-weekly,debt:c.debt}
- let money=base.money-overhead+extraSales-salesLost
- let cost=Math.max(0,-c.hp)+damage-tradeoff.hp
- let generated=Math.max(0,c.debt),removed=c.debt<0?2-c.debt:0
- let recovered=Math.max(0,c.hp),boost=s.boost
+ let money=base.money-overhead-salesLost
+ let cost=Math.max(0,-c.hp)+damage
+ let generated=Math.max(0,c.debt),removed=Math.max(0,-c.debt)
+ let recovered=Math.max(0,c.hp),boost=s.boost,automation=s.automation||0
  const guards=[],activations=[]
  const totals=()=>({hp:recovered-cost,money,debt:generated-removed})
  function record(id,before){
@@ -213,12 +232,15 @@ function work(s,c){
  }
  for(const id of s.owned){
    const e=assets[id].effect
-   if(e.when&&!matches[e.when](c,s))continue
+   if(e.types&&!e.types.includes(c.type))continue
    const before=totals()
-   if(e.rent)money+=e.rent
+   if(e.automation){
+     cost=Math.max(0,cost-automation)
+     automation=Math.min(e.automation,automation+1)
+   }
+   else if(e.rent)money+=e.rent
    else if(e.income){money+=e.income;generated+=e.risk||0}
    else if(e.save&&cost)cost=Math.max(0,cost-e.save)
-   else if(e.pressure&&cost&&damage)cost=Math.max(0,cost-Math.min(damage-tradeoff.hp,e.pressure))
    else if(e.heal&&c.hp>0)recovered+=e.heal
    else if(e.clean&&removed&&s.debt)removed+=e.clean
    else if(e.prevent)guards.push(id)
@@ -226,13 +248,14 @@ function work(s,c){
    else if(e.toast&&c.money>0)recovered+=e.toast
    record(id,before)
  }
- if(boost&&cost){
+ if(boost&&cost&&c.type==='develop'){
    const before=totals()
    cost=Math.max(0,cost-assets.ide.effect.boost)
    boost=false
    record('ide',before)
  }
- if(removed&&s.debt&&s.owned.includes('ide'))boost=true
+ const preparedIde=!boost&&removed>0&&s.debt>0&&s.owned.includes('ide')
+ if(preparedIde)boost=true
  for(const id of guards){
    if(!generated)break
    const before=totals()
@@ -240,23 +263,38 @@ function work(s,c){
    record(id,before)
  }
  const hp=Math.min(100-s.hp,recovered-cost),debt=generated-Math.min(s.debt,removed)
- return {...c,hp,money,debt,boost,ids:[...new Set(activations.map(effect=>effect.id))],
-   details:{base,debtPressure,tradeoff,salesLost,activations,
-     adjustment:{hp:hp-recovered+cost,money:0,debt:debt-generated+removed},
-     cleanup:c.debt<0?-2:0}}
+ const baseLimit=limitFor({...s,owned:[]},c)
+ const enabledBy=baseLimit!==null&&s.debt>=baseLimit?s.owned.filter(id=>assets[id].effect.freedom):[]
+ const ids=[...new Set([...activations.map(effect=>effect.id),...enabledBy,c.escapeAsset,preparedIde?'ide':null,automation>(s.automation||0)?'ci':null].filter(Boolean))]
+ return {...c,hp,money,debt,boost,automation,ids,
+   details:{base,debtPressure,salesLost,activations,enabledBy,preparedIde,
+     automationGain:automation>(s.automation||0)?automation:0,
+     adjustment:{hp:hp-recovered+cost,money:0,debt:debt-generated+removed}}}
 }
-
 export function options(s){
  if(s.end||s.meeting||s.pending||!until(s))return []
- const event=encounter(s)
- return event.choices.map(c=>work(s,c)).map(c=>({
-   ...c,
-   fatal:s.hp+c.hp<=0||s.cash+c.money<=0
- }))
+ const evaluate=c=>{
+   const limit=limitFor(s,c)
+   const locked=limit!==null&&s.debt>=limit
+   const result=work(s,c)
+   return {...result,locked,limit,
+     fatal:s.hp+result.hp<=0||s.cash+result.money<=0}
+ }
+ const choices=encounter(s).choices.map(evaluate)
+ if(s.debt>=32&&!choices.some(c=>!c.locked&&!c.fatal&&c.debt<0)){
+   const escapeAsset=['modern','split'].find(id=>s.owned.includes(id))
+   const label=escapeAsset==='modern'?'アオバへ段階移行':escapeAsset==='split'?'切り出して段階修正':'小さく分けて負債を削る'
+   const escape={label,hp:0,money:weekly,debt:escapeAsset==='modern'?-14:escapeAsset==='split'?-10:-8,
+     asset:'',type:'refactor',escape:true,escapeAsset}
+   const index=choices.findLastIndex(c=>!c.locked&&c.type!=='patch')
+   const fallback=choices.findLastIndex(c=>!c.locked)
+   choices[index>=0?index:fallback>=0?fallback:choices.length-1]=evaluate(escape)
+ }
+ return choices
 }
 export function advance(s,index){
  const choice=options(s)[index]
- if(!choice)return
+ if(!choice||choice.locked)return
  return finish(s,{...choice,index},null)
 }
 function finish(s,choice,boss){
@@ -266,10 +304,11 @@ function finish(s,choice,boss){
  s.cash=Math.max(0,s.cash+choice.money)
  s.debt+=choice.debt
  if(choice.asset)s.owned.push(choice.asset)
- if(!boss)s.boost=choice.boost
+ if(!boss){s.boost=choice.boost;s.automation=choice.automation}
  s.log.push(result)
  if(!s.hp)s.end='burnout'
  else if(!s.cash)s.end='closed'
+ else if(boss?.critical)s.end='cutover'
  else if(s.turn===total-1)s.end=boss.unresolved.length?'partial':s.debt===0?'quiet':'survived'
  else{
    s.turn++
