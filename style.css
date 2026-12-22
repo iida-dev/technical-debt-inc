@@ -73,7 +73,7 @@ header{height:33px}#stats{padding:6px 0}#stats>div{padding:0 7px}
 .running small{font-size:15px}
 .row small{font-size:11px}
 @media(max-width:360px){.choice em{font-size:10px;margin-left:3px}.choice [data-choice]{gap:5px;padding:4px 5px}}
-#story h2 small{font-size:10px;margin-left:8px;color:#885748;white-space:nowrap}
+
 @media(min-height:740px){
   #choices{min-height:242px}
   #story{min-height:98px}

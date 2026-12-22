@@ -1,10 +1,10 @@
 import {assets,bosses,chapters,crew} from './content.mjs'
-import {start,encounter,act,until,forecast,options,advance,weekly,length,stock,order,expense,colleagues} from './guild.mjs'
+import {start,encounter,act,until,forecast,options,advance,weekly,length,stock,order,expense,settleNext} from './guild.mjs'
 import {draw,portrait} from './paint.js'
 
 const $=id=>document.getElementById(id)
 const dialog=document.querySelector('dialog')
-const key='on-call-v2'
+const key='on-call-v3'
 const fit=new ResizeObserver(([entry])=>{
  const {width,height}=entry.contentRect
  if(width)$('office').height=Math.min(384,Math.max(150,Math.round(384*height/width)))
@@ -33,7 +33,7 @@ function icon(i){
  return '<svg viewBox="0 0 8 7" shape-rendering="crispEdges">'+pixels[i].map((line,y)=>[...line].map((p,x)=>
   p==='.'?'':'<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+colors[p]+'"/>').join('')).join('')+'</svg>'
 }
-let s,failed=false,scene={},sequence=[],timer,last=0
+let s,failed=false,scene={},timer,last=0
 try{s=JSON.parse(localStorage.getItem(key))}catch{failed=true}
 function save(){
  try{localStorage.setItem(key,JSON.stringify(s))}catch{failed=true}
@@ -46,28 +46,36 @@ function show(title,body){
 function assetInfo(id){
  const a=assets[id]
  show(badge(id)+'　'+a.name,'<p>'+a.description+'。獲得後から最後まで有効。</p><h3>危機への備え</h3>'+
- bosses.map((b,i)=>row(b.title,(b.block[id]?'追加負債 '+signed(-b.block[id])+' ／ ':'')+(a.shield[i]?'被害 '+signed(-a.shield[i]):'―'))).join('')+
- '<small>プラスは被害が増える効果です。通常週の効果と危機の軽減は別に計算します。</small>')
+ bosses.map((b,i)=>row(b.title,(b.block[id]?'章頭の負債 '+signed(-b.block[id])+' ／ ':'')+(a.shield[i]?'被害 '+signed(-a.shield[i]):'―'))).join('')+
+ '<small>章頭の負債に効くのは、前章までに手に入れた資産だけです。被害軽減は今章の途中からでも間に合います。仕事の発動条件は固定費や他の資産の効果を加える前に判定します。</small>')
 }
 function notes(){
  show('飯田の仕事ノート','<p>僕は請求ソフト「ひとふで」の開発者。旧基盤が止まるまで全3章。毎週、仕事をひとつ選ぶ。</p>'+
  '<p>HPか残金がゼロで終了。増減は固定費と資産を反映済み。資産の絵を押すと効果を読めます。</p>'+
- '<small>通常週の固定費 '+weekly+'万円。負債18ごとに作業の消耗+1、22ごとに保守費+1万円。危機では固定費を保守収入で相殺。</small>'+
+ '<small>通常週の固定費 '+weekly+'万円。負債25ごとに作業の消耗+1、32ごとに保守費+1万円。危機では固定費を保守収入で相殺。</small>'+
  button('people','飯田の入社日')+button('boss','次の危機の内訳')+button('route','全3章の予定')+
  '<h3>今回の記録　#'+s.seed+'</h3><small>'+(failed?'保存できません':'自動保存中')+' ／ 会社・期限は架空です。</small>'+
  button('reset','やり直す・シード指定')+log())
 }
 function welcome(){
+ if(s.pending){
+   scene={status:'入社初日',start:performance.now(),actor:2}
+   stats(s);belt()
+   document.querySelector('time').textContent='ACT 1'
+   $('warning').textContent='入社初日'
+   $('choices').innerHTML=''
+   say(3,'入社初日','今日から、僕もこの会社のプログラマだ。')
+ }
  show('入社初日　負債42からの出発',crew.map((p,i)=>'<div class="row"><canvas width="27" height="27" data-person="'+i+'"></canvas><span>'+p.name+'　'+p.role+'<small>'+p.line+'</small></span></div>').join('')+
- '<p>一週間にひとつ、僕の仕事を選ぶ。HPと会社の残金を守って全3章を越えよう。</p><small>毎章3週目の後は設備投資会議。負債を抱えていても大丈夫。差額には固定費と同僚の仕事も含まれます。</small>')
+ '<p>一週間にひとつ、僕の仕事を選ぶ。HPと会社の残金を守って全3章を越えよう。</p><small>毎章3週目の後は設備投資会議。負債を抱えていても大丈夫。章の初めに危機が予告され、負債が増えます。同僚の仕事が終わったら僕の番。3択は固定費込みです。</small>')
  $('sheet').querySelectorAll('canvas').forEach((el,i)=>portrait(el,i))
  $('sheet').lastElementChild.textContent='席につく'
 }
 function log(){
  return s.log.slice().reverse().map(r=>{
    const extra=[]
-   if(r.side)extra.push(r.side.title+' '+delta(r.side))
-   if(r.boss)extra.push(r.boss.issue+' +'+r.boss.shock+' → +'+r.boss.added)
+   if(r.opening)extra.push('予告 ・ '+r.opening.title+'　負債 +'+r.opening.added)
+   if(r.side)extra.push(crew[r.side.who].name+' ・ '+r.side.title+' '+delta(r.side))
    if(r.order)extra.push('経費 ・ '+r.order.label+(r.order.money?delta(r.order):''))
    return row((r.turn+1)+'週　'+r.title+'<small>'+r.label+' '+(r.asset?'・'+assets[r.asset].name:'')+'</small>'+extra.map(t=>'<small>'+t+'</small>').join(''),delta(r))
  }).join('')
@@ -75,8 +83,10 @@ function log(){
 function threat(){
  const f=forecast(s)
  show(bosses[act(s)].title,'<p>現在の想定被害　'+f.power+'</p>'+
- row(f.issue,'+'+f.shock+' → +'+f.added)+row('基本被害',f.base)+row('表面化後の負債 '+(f.prior+f.added),'+'+f.extra)+
- f.steps.map(v=>row(assets[v.id].name,(v.blocked?'負債 '+signed(-v.blocked)+' ／ ':'')+'被害 '+signed(-v.value))).join('')+
+ row(s.opening.issue,'負債 +'+s.opening.shock)+
+ s.opening.steps.map(v=>row(assets[v.id].name,'負債 '+signed(-v.blocked))).join('')+
+ row('章頭に確定した負債','+'+s.opening.added)+'<h3>章末の見込み</h3>'+row('基本被害',f.base)+row('現在の負債 '+s.debt,'+'+f.extra)+
+ f.steps.map(v=>row(assets[v.id].name,'被害 '+signed(-v.value))).join('')+
  '<small>自力で対応すると被害分のHPを消費。外注なら1.35倍の万円。一部停止ならHP32%分と費用42%分、負債+4。端数は切り上げます。</small>'+
  '<h3>今章に効く資産</h3>'+Object.entries(assets).filter(([,a])=>a.shield[act(s)]>0).sort((a,b)=>b[1].shield[act(s)]-a[1].shield[act(s)]).map(([id,a])=>
  row((s.owned.includes(id)?'✓ ':'')+a.name,'−'+a.shield[act(s)])).join(''))
@@ -100,9 +110,9 @@ function belt(hot){
  if(hot)$('belt').querySelector('[data-asset="'+hot+'"] span')?.classList.add('hot')
 }
 function sideNote(){
- const side=colleagues(s)
+ const side=s.side
  if(!side)return
- show(side.title,'<p>'+crew[side.who].name+'「'+side.text+'」</p>'+row('同僚の仕事',delta(side))+'<small>資産の効果を適用する前の値です。今週の3択には同僚の仕事も計上済みです。</small>')
+ show(side.title,'<p>'+crew[side.who].name+'「'+side.text+'」</p>'+row('同僚の仕事',delta(side))+'<small>この増減は反映済みです。飯田の選択には含まれません。</small>')
 }
 function shop(){
  const items=stock(s)
@@ -123,7 +133,7 @@ function invoice(i){
  show(item.name,'<p>'+(item.description||'今すぐ精算')+'</p>'+row('購入後の残金',left+'万')+
  row('次週の基本支出',expense(check)+'万')+
  row('今章の想定被害',forecast(s).power+' → '+forecast(check).power)+
- (item.asset?bosses.map((b,j)=>row(b.title,'被害 '+signed(-item.shield[j])+(b.block[item.asset]?' ／ 負債 '+signed(-b.block[item.asset]):''))).join(''):delta({hp:item.hp,debt:-item.remove,money:-item.price}))+hint+
+ (item.asset?bosses.map((b,j)=>row(b.title,'被害 '+signed(-item.shield[j])+(j>act(s)&&b.block[item.asset]?' ／ 章頭の負債 '+signed(-b.block[item.asset]):''))).join(''):delta({hp:item.hp,debt:-item.remove,money:-item.price}))+hint+
  (item.allowed?button('buy'+i,'申請する　'+item.price+'万円'):'<p>残金か効果が足りないため申請できません。</p>'))
  $('sheet').lastElementChild.textContent='会議に戻る'
 }
@@ -131,13 +141,12 @@ function settle(index){
  const prior=s.debt
  if(!order(s,index))return
  dialog.close();save();render()
- scene.from=prior;scene.to=s.debt
+ if(!scene.impact){scene.from=prior;scene.to=s.debt}
 }
-function render(arrival=false){
+function render(){
  clearTimeout(timer)
- sequence=[]
  const event=encounter(s),b=bosses[act(s)],f=forecast(s)
- scene={status:event.tags?.join(' / ')||'ひとふで',boss:!!event.boss,monsterId:b.monster,actor:faces[event.who],power:f.power,start:performance.now()}
+ scene={status:'ひとふで',boss:!!event.boss,monsterId:b.monster,actor:faces[event.who],power:f.power,start:performance.now()}
  document.querySelector('time').textContent='ACT '+(act(s)+1)+'　'+(s.turn%length+1)+' / '+length
  stats(s);belt()
  $('warning').className=event.boss?'danger':''
@@ -152,19 +161,26 @@ function render(arrival=false){
    return
  }
  if(s.meeting)return shop()
- if(s.incident&&arrival===true)return reveal(s.incident)
- const side=colleagues(s)
+ if(s.pending){
+   const before={hp:s.hp,cash:s.cash,debt:s.debt}
+   const phase=s.pending
+   const report=settleNext(s)
+   save()
+   if(phase==='act')return announceAct(report,before)
+   if(report)return coworker(report,before)
+ }
+ const side=s.side
  if(side||s.boost){
    const line=document.createElement('button')
    line.className='team'
    line.dataset.cmd=side?'side':'bag'
-   line.textContent=(s.boost?'IDE ⚡ ':'')+(side?side.title+' 込み ›':'次の開発を短縮')
+   line.textContent=(s.boost?'IDE ⚡ ':'')+(side?side.title+' 済 ›':'次の開発を短縮')
    $('belt').querySelectorAll('.bag')[1]?.remove()
    $('belt').append(line)
  }
  const safe=['更新したけど、いつも通り印刷できてるよ。','引き継ぎは済んでる。今日は送別会だね。','朝の印刷、もう終わってる。コーヒー飲む？']
  say(event.who,event.title,event.boss&&!f.power?safe[act(s)]:event.text)
- if(event.tags?.length)$('story').querySelector('h2').innerHTML+='<small>'+event.tags.join('・')+'</small>'
+
  $('choices').innerHTML=options(s).map((c,i)=>{
    const name=c.asset&&assets[c.asset].name
    return '<div class="choice '+(c.fatal?'fail':'')+'"><button data-choice="'+i+'"><i>'+(i+1)+'</i><span><strong>'+c.label+'</strong>'+
@@ -174,7 +190,7 @@ function render(arrival=false){
 function thought(r){
  if(r.boss)return r.boss.power===0?'……よし。電話、鳴らへんな。':r.index===1?'請求書の桁、ひとつ多くない？':r.index===2?'「一時的に停止」。いつまでやろ。':'朝焼け、会社から見るの何回目や。'
  if(r.side?.key==='rescue')return 'そのコードは嫌いや。でも今日、会社を救ったのは腐佐田さんや。'
- if(r.side?.key==='paste'&&r.debt<0)return '腐佐田さんが貼るより、僕が消すほうが速かった。'
+ if(r.side?.key==='paste'&&r.debt < -r.side.debt)return '腐佐田さんが貼るより、僕が消すほうが速かった。'
  if(r.side?.key==='paste'&&!r.side.debt)return '保存した瞬間に止まった。仕込んでよかった。'
  if(r.side?.key==='chair')return '社長、椅子はふかふかやけど、通帳はぺらぺらですよ。'
  if(r.side?.key==='bonus')return '賞与の通知、テストが全部通ったときと同じ色や。'
@@ -187,65 +203,73 @@ function thought(r){
  if(r.hp>0)return '明るいうちに帰ると、駅までの道が違って見える。'
  return r.money>0?'入金の通知。社長の肩が少し下がった。':'動いた。来週も同じように動いてくれ。'
 }
-// The crisis is booked in advance(). Here we only replay its frozen breakdown.
-function reveal(f){
- const steps=[
-   {banner:bosses[act(s)].title,text:'昨日まで、何の問題もなく動いとったのに。',added:0,ms:750},
-   {banner:f.issue+' +'+f.shock,text:'同じコードやぞ。何も触ってへんぞ……！',added:f.shock,ms:1300},
-   ...f.steps.map(v=>({...v,banner:assets[v.id].name+'　被害 '+signed(-v.value),
-     text:v.blocked<0?'読める人がいない。あのマクロ、先に触っとくべきやった。':v.blocked?'追加負債 '+signed(-v.blocked)+'。想定被害は'+v.power+'。':'あの時の仕込みが効いた。想定被害 '+v.power+'。',ms:720}))
- ]
- let from=f.prior
+// Every sequence shows a transaction already saved by the engine.
+// A skip only finishes the current sequence, never the next person's turn.
+function animate(steps){
+ $('choices').className='running'
  function next(){
    const step=steps.shift()
    if(!step)return render()
-   const to=f.prior+step.added
-   scene={...scene,from,to,impact:true,actor:2,burst:!!step.id,banner:step.banner,ms:step.ms,
-     start:performance.now(),power:step.power??f.base+Math.ceil(to/4)}
-   from=to
-   stats({...s,debt:to});belt(step.id)
-   say(3,step.banner,step.text)
-   $('warning').innerHTML='<span>◆ '+bosses[act(s)].title+'</span><span>対応を確認中</span>'
-   $('choices').className='running'
-   $('choices').innerHTML='<h2>負債 '+f.prior+' → '+to+'</h2><p>想定被害 '+scene.power+'</p>'+button('skip','演出をスキップ　▶▶')
-   timer=setTimeout(next,matchMedia('(prefers-reduced-motion:reduce)').matches?150:step.ms)
+   const {title,who=3,text,from,to,hot,ms=950}=step
+   scene={...scene,actor:faces[who],banner:title,from,to,ms,impact:true,
+     result:step.result,burst:!!hot,power:step.power??scene.power,start:performance.now()}
+   stats(step.stats||s)
+   belt(hot)
+   say(who,title,text)
+   $('choices').innerHTML=step.body+button('skip','次へ　▶')
+   timer=setTimeout(next,matchMedia('(prefers-reduced-motion:reduce)').matches?180:ms)
  }
  next()
+}
+function announceAct(f,before){
+ const chapter=act(s)+1
+ const change=(added,previous)=>({
+   from:f.prior+previous,to:f.prior+added,stats:{...before,debt:f.prior+added},
+   body:'<h2>負債 '+f.prior+' → '+(f.prior+added)+'</h2><p>'+f.title+'まであと6週</p>'
+ })
+ $('warning').innerHTML='<span>◆ ACT '+chapter+'　危機の予告</span><span>あと6週</span>'
+ const steps=[
+   {...change(0,0),title:'ACT '+chapter+'　'+chapters[act(s)],who:0,
+     text:'6週後に「'+f.title+'」や。飯田、今のうちに頼むで。',ms:1600},
+   {...change(f.shock,0),title:f.issue+'　負債 +'+f.shock,
+     text:'昨日まで動いてたのに。今日から、全部手直しか……。',ms:1650}
+ ]
+ for(const v of f.steps)steps.push({...change(v.added,v.added+v.blocked),title:assets[v.id].name+'　負債 '+signed(-v.blocked),
+   hot:v.id,text:v.blocked>0?'あの時の仕込みで、直す場所が減った！':'あのマクロ、誰にも引き継げてない……。'})
+ animate(steps)
+}
+function coworker(r,before){
+ const change=(label,a,b)=>a===b?'':label+' '+a+' → '+b
+ const lines=[change('HP',before.hp,s.hp),change('残金',before.cash,s.cash),change('負債',before.debt,s.debt)]
+ $('warning').innerHTML='<span>◆ '+bosses[act(s)].title+'</span><span>あと'+until(s)+'週 ・ 被害 '+forecast(s).power+' ›</span>'
+ animate([{title:r.title,who:r.who,text:r.text,from:before.debt,to:s.debt,hot:r.ids[0],ms:1550,
+   body:'<h2>'+crew[r.who].name+'の仕事</h2>'+delta(r)+'<p>'+lines.filter(Boolean).join('　')+'</p>'}])
 }
 function play(i){
- const before={...s,owned:[...s.owned]}
+ const before={hp:s.hp,cash:s.cash,debt:s.debt}
  const r=advance(s,i)
  save()
- scene.result=r
- const add=(banner,ms,hot,power)=>sequence.push({banner,ms,hot,power})
- if(r.side)sequence.push({banner:r.side.title,ms:950,side:r.side})
- if(!r.boss&&r.ids.length)add(r.ids.length>2?assets[r.ids[0]].name+' ほか計'+r.ids.length+'個発動':r.ids.map(id=>assets[id].name).join(' × '),540,r.ids[0])
- add(r.asset?'獲得　'+assets[r.asset].name:r.boss&&!r.boss.power?'被害ゼロ':r.label,r.boss?1050:850,r.asset,r.boss?.power)
- $('choices').className='running'
- function next(){
-   if(!sequence.length)return render(true)
-   const step=sequence.shift()
-   const final=!sequence.length
-   scene={...scene,...step,power:step.power??scene.power,start:performance.now(),burst:!!step.hot}
-   scene.actor=step.side?.who??2
-   scene.from=step.side?before.debt:before.debt+(r.side?.debt||0)
-   scene.to=final?before.debt+r.debt:before.debt+(r.side?.debt||0)
-   stats({...(final?s:before),debt:scene.to});belt(step.hot)
-   if(step.side)say(step.side.who,step.banner,step.side.text)
-   else say(3,step.banner,final?thought(r):'積み重ねた工夫が、今週も効いてる。')
-   $('choices').innerHTML=(step.side?'<h2>'+step.side.title+'</h2>'+delta(step.side):'<h2>'+r.label+'</h2>'+delta(r))+button('skip','次へ　▶')
-   timer=setTimeout(next,matchMedia('(prefers-reduced-motion:reduce)').matches?160:step.ms)
+ const steps=[]
+ const body='<h2>'+r.label+'</h2>'+delta(r)
+ if(r.boss){
+   for(const v of r.boss.steps)steps.push({title:assets[v.id].name+'　被害 '+signed(-v.value),
+     hot:v.id,power:v.power,text:'残る被害は '+v.power+'。',ms:500,stats:before,body})
+ }else if(r.ids.length){
+   steps.push({title:r.ids.length>2?assets[r.ids[0]].name+' ほか計'+r.ids.length+'個発動':r.ids.map(id=>assets[id].name).join(' × '),
+     hot:r.ids[0],text:'積み重ねた工夫が、今週も効いてる。',ms:560,stats:before,body})
  }
- next()
+ steps.push({title:r.asset?'獲得　'+assets[r.asset].name:r.boss&&!r.boss.power?'被害ゼロ':r.label,
+   text:thought(r),hot:r.asset,from:before.debt,to:s.debt,result:r,body})
+ animate(steps)
 }
 function restart(seed){
- s=start(seed);save();dialog.close();render();welcome()
+ s=start(seed);save();dialog.close();welcome()
 }
 document.addEventListener('click',e=>{
  const el=e.target.closest('button')
  if(!el)return
  const cmd=el.dataset.cmd||el.id
- if(scene.result||scene.impact){if(cmd==='skip'||cmd==='screen')render(!!scene.result);return}
+ if(scene.impact){if(cmd==='skip'||cmd==='screen')render();return}
  if(el.dataset.item!==undefined)return invoice(Number(el.dataset.item))
  if(cmd==='pass')return settle(-1)
  if(cmd.startsWith('buy'))return settle(Number(cmd.slice(3)))
@@ -275,10 +299,13 @@ function frame(t){
    last=t
    scene.progress=Math.min(1,(t-scene.start)/(scene.ms||850))
    scene.morning=Math.min(1,(t-scene.start)/1700)
-   draw($('office'),scene.result?{...s,end:''}:s,scene,t/1000)
+   draw($('office'),scene.impact?{...s,end:''}:s,scene,t/1000)
  }
  requestAnimationFrame(frame)
 }
+dialog.addEventListener('close',()=>{
+ if(!dialog.open&&s.pending&&!scene.impact)render()
+})
 if(!s){s=start();save();welcome()}
-render()
+else render()
 requestAnimationFrame(frame)

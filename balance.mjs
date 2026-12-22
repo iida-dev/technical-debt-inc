@@ -1,4 +1,4 @@
-import {start,options,advance,act,order,stock,total} from './guild.mjs'
+import {start,options,advance,settleNext,act,order,stock,total} from './guild.mjs'
 import {assets} from './content.mjs'
 export function choose(s,strategy){
  const choices=options(s)
@@ -27,6 +27,7 @@ export function run(seed,strategy,alternative){
  const s=start(seed)
  while(!s.end){
    if(s.meeting)order(s,shopChoice(s,strategy))
+   while(s.pending)settleNext(s)
    advance(s,alternative?.turn===s.turn?alternative.index:choose(s,strategy))
  }
  return s
