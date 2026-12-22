@@ -53,7 +53,7 @@ function assetInfo(id){
 function notes(){
  show('飯田の仕事ノート','<p>僕は請求ソフト「ひとふで」の開発者。旧基盤が止まるまで全3章。毎週、仕事をひとつ選ぶ。</p>'+
  '<p>HPか残金がゼロで終了。増減は固定費と資産を反映済み。資産の絵を押すと効果を読めます。</p>'+
- '<small>通常週の固定費 '+weekly+'万円。負債12ごとに追加ダメージ+1、16ごとに保守費+1万円。負債を増やす仕事は割増が小さく、売上がある場合は追加収入を得ます。</small>'+
+ '<small>通常週の固定費 '+weekly+'万円。HPを使う仕事では負債6ごとに追加ダメージ+1。負債30を超えた分は8ごとにさらに+1。保守費は負債16ごとに+1万円。負債を増やす仕事は割増が小さく、売上がある場合は追加収入を得ます。</small>'+
  button('people','飯田の入社日')+button('boss','次の危機の内訳')+button('route','全3章の予定')+
  '<h3>今回の記録　#'+s.seed+'</h3><small>'+(failed?'保存できません':'自動保存中')+' ／ 会社・期限は架空です。</small>'+
  button('reset','やり直す・シード指定')+log())
@@ -84,7 +84,7 @@ function log(){
 }
 function threat(){
  const plan=incidentPlan(s)
- show(bosses[act(s)].title,'<p>対応時間 '+plan.hours+'時間。負債22ごとに根本修正が1時間延びます。</p>'+
+ show(bosses[act(s)].title,'<p>対応時間 '+plan.hours+'時間。負債10ごとに根本修正が1時間延びます。</p>'+
  plan.issues.map(issue=>row(issue.name,lossText(issue.loss))).join(''))
 }
 function delta(c){
@@ -160,7 +160,7 @@ function render(showEnding=true){
    $('belt').innerHTML=button('replay','▶　エンディングをもう一度')
    const [title,text]=ends[s.end]
    say(3,title,text)
-   const debt=s.debt?'<p class="loss">未解消の負債 '+s.debt+'。</p>':'<p class="gain">残った負債 0</p>'
+   const debt=s.debt?'<p class="loss">残存負債 '+s.debt+'。</p>':'<p class="gain">残存負債 0</p>'
    $('choices').innerHTML=debt+button('new','別の会社人生へ　▶',true)+button('same','同じシードで再挑戦')+button('record','仕事の記録　#'+s.seed)
    return
  }
@@ -311,7 +311,7 @@ function play(i){
  const before=s.debt
  const r=advance(s,i)
  if(!r)return
- const {base,debtPressure,tradeoff,salesLost,activations,adjustment,cleanup}=r.details
+ const {base,debtPressure,tradeoff,salesLost,activations,cleanup}=r.details
  const has=c=>c.hp||c.money||c.debt
  const body=row('基本効果（固定費込み）',delta(base))+
    (has(debtPressure)?row('負債による追加ダメージ・費用',delta(debtPressure)):'')+
@@ -319,7 +319,6 @@ function play(i){
    (salesLost?row('未解決障害による売上減','−'+salesLost+'万'):'')+
    (cleanup?row('改善作業の追加解消',delta({debt:cleanup})):'')+
    activations.map(effect=>row(assets[effect.id].name,delta(effect))).join('')+
-   (has(adjustment)?row('HP・負債の上限調整',delta(adjustment)):'')+
    row('最終結果',delta(r))
  animate([{title:r.label,text:thought(r),hot:r.asset||r.ids[0],from:before,to:s.debt,result:r,body}])
 }
@@ -344,7 +343,7 @@ function epilogue(){
    $('belt').innerHTML='<span class="gold">'+memory+'</span>'
    say(index?3:who,index?title:last.title,index?reply:line)
    $('choices').className='running credits'
-   $('choices').innerHTML='<small>技術的負債株式会社　／　飯田の仕事ノート</small><h2>'+ (index?title:clock)+'</h2><p>'+(index?'開発資産 '+s.owned.length+'件　解消した負債 '+cleaned:'第'+s.log.length+'週　'+last.label)+'</p>'+button('continue',index?'仕事を終える　▶':'次へ　▶')+button('skip','演出をスキップ')
+   $('choices').innerHTML='<small>技術的負債株式会社　／　飯田の仕事ノート</small><h2>'+ (index?title:clock)+'</h2><p>'+(index?'開発資産 '+s.owned.length+'件　削減した負債 '+cleaned:'第'+s.log.length+'週　'+last.label)+'</p>'+button('continue',index?'仕事を終える　▶':'次へ　▶')+button('skip','演出をスキップ')
  }
  cut(0)
 }

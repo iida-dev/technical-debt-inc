@@ -53,7 +53,11 @@ export function encounter(s){
  return {...event,choices}
 }
 
-export const debtLoad=s=>({hp:Math.floor(s.debt/12),money:Math.floor(s.debt/16),hours:Math.floor(s.debt/22)})
+export const debtLoad=s=>({
+ hp:Math.floor(s.debt/6)+Math.floor(Math.max(0,s.debt-30)/8),
+ money:Math.floor(s.debt/16),
+ hours:Math.floor(s.debt/10)
+})
 export const expense=s=>weekly+debtLoad(s).money-s.owned.reduce((v,id)=>v+(assets[id].effect.rent||0),0)
 export function stock(s){
  if(!s.meeting||s.end)return []
@@ -140,9 +144,11 @@ export function colleagues(s){
  const {roll}=s.route[s.turn]
  if(s.cash<=17&&!s.log.some(r=>r.side?.key==='rescue'))
    return {key:'rescue',who:1,title:'黒魔術で即納',text:'銀行が閉まる前に納めたよ。中は開けないでね。',money:26,debt:12}
- if(s.cash>=66&&roll<.55)
-   return roll<.3?{key:'bonus',who:0,title:'大入り袋',text:'儲けは山分けや。飯田、うまいもん食え！',hp:13,money:-9}:
-     {key:'chair',who:0,title:'社長の衝動買い',text:'革張りの椅子、全員分や。腰は替えがきかん！',money:-12,hp:9}
+ if(s.cash>=66&&roll<.55){
+   if(roll<.12)return {key:'bonus',who:0,title:'大入り袋',text:'儲けは山分けや。飯田、うまいもん食え！',hp:6,money:-9}
+   if(roll<.22)return {key:'chair',who:0,title:'社長の衝動買い',text:'革張りの椅子、全員分や。腰は替えがきかん！',money:-12,hp:4}
+   return null
+ }
  if(roll<.5)
    return {key:'paste',who:1,title:'腐佐田の横展開',text:'動いたから他の支店にも貼っといたよ。',money:3,debt:5}
  if(roll>.82)return {key:'cash',who:0,title:'現金一括の商談',text:'手形やなく現金なら、少しまけたる。',money:6}

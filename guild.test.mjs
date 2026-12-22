@@ -65,9 +65,9 @@ test('通常業務は負債で高くつき、近道は負債を残して負担�
  s.debt=48
  const shortcut=options(s)[2]
  assert.equal(shortcut.debt,1)
- assert.deepEqual(shortcut.details.debtPressure,{hp:-4,money:-3,debt:0})
- assert.deepEqual(shortcut.details.tradeoff,{hp:2,money:5,debt:0})
- assert.equal(shortcut.hp,clean.hp-2)
+ assert.deepEqual(shortcut.details.debtPressure,{hp:-10,money:-3,debt:0})
+ assert.deepEqual(shortcut.details.tradeoff,{hp:5,money:5,debt:0})
+ assert.equal(shortcut.hp,clean.hp-5)
  assert.equal(shortcut.money,clean.money+2)
  assert.equal(expense(s),weekly+3)
 })
@@ -123,12 +123,16 @@ test('金田の利益還元と腐佐田の一回限りの救済、予防資産�
  s.route[0]={kind:'sales',index:0,offers:[],roll:.1}
  s.pending='team';s.cash=90;s.hp=50
  assert.equal(settleNext(s).key,'bonus')
- assert.deepEqual([s.hp,s.cash],[63,81])
+ assert.deepEqual([s.hp,s.cash],[56,81])
+ s.route[0].roll=.18
+ assert.equal(colleagues(s).hp,4)
+ s.route[0].roll=.3
+ assert.equal(colleagues(s),null)
  s.pending='team';s.cash=15;s.debt=42
  s.owned=['review','lint','coffee','bot']
  assert.equal(expense(s),weekly+2-3)
  assert.equal(settleNext(s).key,'rescue')
- assert.deepEqual([s.hp,s.cash,s.debt],[65,41,49])
+ assert.deepEqual([s.hp,s.cash,s.debt],[58,41,49])
  const c=options(s)[0]
  const guarded=advance(s,0)
  assert.equal(guarded.side.debt,7)
@@ -177,18 +181,19 @@ test('各章に同時発生する問題があり、資産の参照と予算が�
 test('任意の順番で対応でき、負債と資産は根本修正の時間を変える',()=>{
  const s=start(2)
  s.turn=length-1;s.pending=null;s.debt=44;s.owned=['test','logs']
+ assert.equal(incidentPlan({...s,debt:40}).issues[0].extra,4)
  const state=openIncident(s)
  assert.equal(state.actions[2].mode,'auto')
  assert.equal(state.remaining,7)
  assert.equal(respond(s,3,'patch').hours,1)
  assert.equal(s.debt,49)
- assert.equal(respond(s,1,'root').hours,2)
+ assert.equal(respond(s,1,'root').hours,4)
  assert.equal(respond(s,1,'patch'),undefined)
  assert.equal(respond(s,0,'root'),undefined)
  const loaded=JSON.parse(JSON.stringify(s))
  assert.deepEqual(openIncident(loaded),state)
  assert.equal(respond(loaded,0,'leave').hours,0)
- assert.equal(loaded.incident.remaining,4)
+ assert.equal(loaded.incident.remaining,2)
 })
 
 test('未解決の被害は負債量に依存せず、終了時に一度だけ適用される',()=>{
@@ -197,25 +202,42 @@ test('未解決の被害は負債量に依存せず、終了時に一度だけ�
    s.turn=length-1;s.pending=null;s.debt=debt
    openIncident(s)
    const next=closeIncident(s)
-   assert.deepEqual([next.hp,next.money,next.debt,next.boss.sales],[-12,-13,9,3])
+   assert.deepEqual([next.hp,next.money,next.debt,next.boss.sales],[-18,-19,13,5])
    assert.equal(s.end,'')
-   assert.equal(s.debt,debt+9)
+   assert.equal(s.debt,debt+13)
    assert.equal(s.turn,length)
    assert.equal(closeIncident(s),undefined)
-   assert.equal(s.salesLoss,3)
+   assert.equal(s.salesLoss,5)
    s.pending=null
    s.route[s.turn]={kind:'sales',index:0,offers:[]}
    const choice=options(s)[0]
-   assert.equal(choice.money,options({...s,salesLoss:0})[0].money-3)
+   assert.equal(choice.money,options({...s,salesLoss:0})[0].money-5)
  }
 })
 
 test('全問未解決でも生存なら突破、HPがゼロなら終了する',()=>{
- for(const hp of [50,12]){
+ for(const hp of [50,18]){
    const s=start(2)
    s.turn=length-1;s.pending=null;s.hp=hp
    openIncident(s)
    closeIncident(s)
-   assert.equal(s.end,hp===12?'burnout':'')
+   assert.equal(s.end,hp===18?'burnout':'')
  }
+})
+
+
+test('最終危機はHP77・残金186万円で全障害を放置すると突破できない',()=>{
+ const initial={...start(2),turn:total-1,pending:null,hp:77,cash:186}
+ const ignored=structuredClone(initial)
+ openIncident(ignored)
+ const result=closeIncident(ignored)
+ assert.deepEqual([result.hp,result.money,result.debt],[-82,-76,34])
+ assert.equal(ignored.end,'burnout')
+
+ const emergency=structuredClone(initial)
+ openIncident(emergency)
+ assert.ok(respond(emergency,0,'patch'))
+ closeIncident(emergency)
+ assert.equal(emergency.end,'partial')
+ assert.equal(emergency.hp,31)
 })
