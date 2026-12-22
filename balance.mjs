@@ -1,4 +1,4 @@
-import {start,options,advance,settleNext,order,stock,total} from './guild.mjs'
+import {start,options,advance,settleNext,order,stock,total,until,openIncident,incidentPlan,respond,closeIncident} from './guild.mjs'
 export function choose(s,strategy){
  const choices=options(s)
  return choices.map((c,i)=>{
@@ -27,7 +27,14 @@ export function run(seed,strategy,alternative){
  while(!s.end){
    if(s.meeting)order(s,shopChoice(s,strategy))
    while(s.pending)settleNext(s)
-   advance(s,alternative?.turn===s.turn?alternative.index:choose(s,strategy))
+   if(until(s))advance(s,alternative?.turn===s.turn?alternative.index:choose(s,strategy))
+   else{
+     const incident=openIncident(s)
+     for(const [i] of incidentPlan(s).issues.entries()){
+       if(!incident.actions[i])respond(s,i,'root')||respond(s,i,'patch')
+     }
+     closeIncident(s)
+   }
  }
  return s
 }
