@@ -1,22 +1,21 @@
-// The three shield values apply to OS, handover and the final cutover.
-function asset(name,icon,description,shield,effect){
- return {name,icon,description,shield,effect}
+function asset(name,icon,description,effect){
+ return {name,icon,description,effect}
 }
 const core={
- test:asset('自動テスト','✓','改修と障害の消耗を5軽減',[6,3,7],{save:5,tags:'改修 障害'}),
- review:asset('コードレビュー','目','新しい負債を毎回2抑える',[2,5,4],{prevent:2}),
- ci:asset('CI/CD','▶','納品と環境作業の消耗を5軽減',[6,2,6],{save:5,tags:'納品 環境'}),
- ai:asset('AI補完','✦','納品時に売上+9万、負債+2',[0,0,0],{income:9,risk:2,tags:'納品'}),
- lib:asset('共通ライブラリ','箱','納品と改修の消耗を4軽減',[3,3,6],{save:4,tags:'納品 改修'}),
- docs:asset('設計ノート','本','調査と引継の消耗を7軽減',[1,13,4],{save:7,tags:'調査 引継'}),
- docker:asset('コンテナ','▤','環境の消耗を10軽減',[13,1,6],{save:10,tags:'環境'}),
- logs:asset('監視基盤','波','障害と調査の消耗を6軽減',[3,6,5],{save:6,tags:'障害 調査'}),
- split:asset('疎結合設計','◇','負債を減らすとき追加で3解消',[5,4,9],{clean:3}),
- modern:asset('新基盤アオバ','葉','環境と改修の消耗を3軽減',[8,1,15],{save:3,tags:'環境 改修'}),
- master:asset('秘伝のマクロ','鍵','納品時に売上+12万。退職時に危機+9',[1,-9,1],{income:12,tags:'納品'}),
- sleep:asset('定時退社文化','月','休息による回復量+7',[0,3,2],{heal:7}),
- support:asset('保守契約','￥','通常週の継続売上+4万',[0,0,0],{rent:4}),
- type:asset('型安全','盾','納品と改修で生じる負債を3抑える',[4,3,8],{prevent:3,tags:'納品 改修'})
+ test:asset('自動テスト','✓','改修と障害の消耗を5軽減',{save:5,tags:'改修 障害'}),
+ review:asset('コードレビュー','目','新しい負債を毎回2抑える',{prevent:2}),
+ ci:asset('CI/CD','▶','納品と環境作業の消耗を5軽減',{save:5,tags:'納品 環境'}),
+ ai:asset('AI補完','✦','納品時に売上+9万、負債+2',{income:9,risk:2,tags:'納品'}),
+ lib:asset('共通ライブラリ','箱','納品と改修の消耗を4軽減',{save:4,tags:'納品 改修'}),
+ docs:asset('設計ノート','本','調査と引継の消耗を7軽減',{save:7,tags:'調査 引継'}),
+ docker:asset('コンテナ','▤','環境の消耗を10軽減',{save:10,tags:'環境'}),
+ logs:asset('監視基盤','波','障害と調査の消耗を6軽減',{save:6,tags:'障害 調査'}),
+ split:asset('疎結合設計','◇','負債を減らすとき追加で3解消',{clean:3}),
+ modern:asset('新基盤アオバ','葉','環境と改修の消耗を3軽減',{save:3,tags:'環境 改修'}),
+ master:asset('秘伝のマクロ','鍵','納品時に売上+12万',{income:12,tags:'納品'}),
+ sleep:asset('定時退社文化','月','休息による回復量+7',{heal:7}),
+ support:asset('保守契約','￥','通常週の継続売上+4万',{rent:4}),
+ type:asset('型安全','盾','納品と改修で生じる負債を3抑える',{prevent:3,tags:'納品 改修'})
 }
 export const crew=[
  {name:'金田',role:'社長・60歳',line:'現金が一番や。二番は、現金を稼いでくれる社員や！'},
@@ -24,12 +23,12 @@ export const crew=[
  {name:'飯田',role:'プログラマ・30歳',line:'入社初日。僕の前任者、変数名が全部ローマ字一文字だ。'}
 ]
 export const shopAssets={
- coffee:{...asset('純金コーヒー機','杯','売上が立つ通常週にHP+3',[0,1,0],{toast:3}),price:23},
- pc:{...asset('爆速開発PC','電','通常週の消耗を2軽減',[4,0,5],{save:2}),price:26},
- lint:{...asset('コピペ検知器','双','腐佐田の追加負債を毎回3抑制',[3,6,4],{catch:3}),price:17},
- ide:{...asset('有償IDE','刃','負債を削った次の開発で消耗を8軽減',[2,3,4],{boost:8}),price:16},
- audit:{...asset('外部技術顧問','顧','負債20ごとに消耗を1軽減、最大5',[3,8,3],{scale:20}),price:21},
- bot:{...asset('夜間自動運転','夜','通常週の固定費を3万節約',[5,1,4],{rent:3}),price:22}
+ coffee:{...asset('純金コーヒー機','杯','売上が立つ通常週にHP+3',{toast:3}),price:23},
+ pc:{...asset('爆速開発PC','電','通常週の消耗を2軽減',{save:2}),price:26},
+ lint:{...asset('コピペ検知器','双','腐佐田の追加負債を毎回3抑制',{catch:3}),price:17},
+ ide:{...asset('有償IDE','刃','負債を削った次の開発で消耗を8軽減',{boost:8}),price:16},
+ audit:{...asset('外部技術顧問','顧','負債20ごとに消耗を1軽減、最大5',{scale:20}),price:21},
+ bot:{...asset('夜間自動運転','夜','通常週の固定費を3万節約',{rent:3}),price:22}
 }
 export const assets={...core,...shopAssets}
 export const services=[
@@ -39,9 +38,9 @@ export const services=[
  {name:'重複コード監査',icon:'掃',price:9,remove:8}
 ]
 export const bosses=[
- {title:'OS大型更新',who:1,text:'うちの伝票だけ、印刷すると真っ白になるんだ。',power:18,monster:0,shock:18,issue:'廃止された印刷命令',block:{docker:11,ci:5,test:4,modern:8,pc:3}},
- {title:'保守担当の定年',who:1,text:'定年の人から鍵を預かった。で、どのサーバーの鍵だ？',power:24,monster:1,shock:23,issue:'持ち主のいない手順',block:{docs:16,logs:5,review:5,audit:8,master:-8}},
- {title:'旧基盤クルミの廃止',who:2,text:'明朝一番の請求書、いつも通り出せるよね？',power:34,monster:3,shock:35,issue:'旧ランタイムへの依存',block:{modern:33,split:10,type:6,lib:5,test:4,ci:3}}
+ {title:'OS大型更新',who:1,text:'うちの伝票だけ、印刷すると真っ白になるんだ。',power:18,monster:0,shock:18,issue:'廃止された印刷命令'},
+ {title:'保守担当の定年',who:1,text:'定年の人から鍵を預かった。で、どのサーバーの鍵だ？',power:24,monster:1,shock:12,issue:'持ち主のいない手順'},
+ {title:'旧基盤クルミの廃止',who:2,text:'明朝一番の請求書、いつも通り出せるよね？',power:34,monster:3,shock:12,issue:'旧ランタイムへの依存'}
 ]
 export const chapters=['日常の開発と保守','ふくらむ製品','旧基盤からの脱出']
 // Choice fields are HP, gross receipts in 万円, new debt, and optional asset.

@@ -52,21 +52,27 @@ test('負債で保守費、消耗、危機が増える。負債自体に敗北�
  s.debt=54
  assert.equal(options(s)[0].money,43-weekly-2)
  assert.equal(options(s)[0].hp,-20)
- assert.equal(forecast(s).extra,18)
+ assert.equal(forecast(s).extra,24)
  s.debt=100
  advance(s,1)
  assert.equal(s.end,'')
 })
-test('退職時はマクロが逆効果。対策後は被害をゼロまで抑えられる',()=>{
- const s=start()
- s.turn=13;s.debt=0;s.owned=['master','docs']
- assert.equal(forecast(s).power,24+9-13+4)
- assert.equal(options(s)[1].money,-33)
- s.turn=20;s.owned=['modern','split','test','type','docker']
- assert.equal(forecast(s).power,0)
+test('危機の被害は保有資産に依存せず、残債ゼロなら被害ゼロ',()=>{
+ const s=start(1)
+ for(const turn of [6,13,20]){
+   s.turn=turn;s.preview={};s.debt=9;s.owned=[]
+   const bare=forecast(s)
+   s.owned=Object.keys(assets)
+   assert.deepEqual(forecast(s),bare)
+   assert.equal(bare.power,bare.base+3)
+   assert.equal(options(s)[1].money,-Math.ceil(bare.power*1.35))
+   s.debt=0
+   assert.equal(forecast(s).power,0)
+ }
  advance(s,0)
  assert.equal(s.end,'quiet')
 })
+
 test('表示した選択コスト、獲得資産、危機の内訳が実際の結果と一致',()=>{
  for(let seed=1;seed<=100;seed++){
    const s=start(seed)
@@ -82,7 +88,7 @@ test('表示した選択コスト、獲得資産、危機の内訳が実際の�
      if(c.asset)assert.ok(s.owned.includes(c.asset))
      assert.equal(s.hp,Math.max(0,hp+c.hp))
      assert.equal(s.cash,Math.max(0,cash+c.money))
-     assert.equal(s.debt,debt+c.debt+(!boss&&s.incident?s.incident.added:0))
+     assert.equal(s.debt,debt+c.debt+(r.preview?.added||0))
      assert.equal(c.fatal,!s.hp||!s.cash)
      assert.equal(s.owned.length,new Set(s.owned).size)
    }
@@ -90,7 +96,7 @@ test('表示した選択コスト、獲得資産、危機の内訳が実際の�
  }
 })
 test('五つの結末と再現用シード',()=>{
- for(const [strategy,seed,end] of [['売上',42,'burnout'],['休息',1,'closed'],['資産',42,'survived'],['資産',2,'quiet'],['自動化',42,'partial']]){
+ for(const [strategy,seed,end] of [['売上',1,'burnout'],['休息',1,'closed'],['休息',2,'survived'],['改善',2,'quiet'],['資産',1,'partial']]){
    assert.equal(run(seed,strategy).end,end)
  }
 })
@@ -116,7 +122,7 @@ test('会議で一品だけ購入、見送り、保存復元、全額を使う�
 })
 test('外注と有償IDEで次の開発を軽くする',()=>{
  const s=start(1)
- s.meeting=true;s.log=[{}];s.owned=['ide']
+ s.meeting=true;s.log=[{}];s.owned=['ide'];s.debt=42
  const item=stock(s)[3]
  assert.ok(order(s,3))
  assert.equal(s.debt,42-item.remove)
@@ -130,6 +136,7 @@ test('金田の利益還元と腐佐田の一回限りの救済、予防資産�
  const s=start(1)
  s.route[0]={kind:'sales',index:0,offers:[],roll:.1}
  s.cash=90
+ s.debt=22
  assert.equal(colleagues(s).key,'bonus')
  s.cash=15
  assert.equal(colleagues(s).key,'rescue')
@@ -143,27 +150,23 @@ test('金田の利益還元と腐佐田の一回限りの救済、予防資産�
  s.cash=14
  assert.notEqual(colleagues(s)?.key,'rescue')
 })
-test('旧基盤廃止で生まれる負債は一度だけ加算し、移行済みなら33防ぐ',()=>{
+test('負債ゼロから始まり、最初の仕事の後の予告で一度だけ加算する',()=>{
  const s=start(1)
- s.turn=19
- const before=forecast(s)
- assert.equal(before.added,35)
- s.owned=['modern']
- const r=advance(s,0)
- assert.equal(s.debt,before.prior+r.debt+2)
+ s.route[0]={kind:'sales',index:0,offers:[],roll:.6}
+ assert.equal(s.debt,0)
+ const first=advance(s,0)
+ assert.equal(first.debt,0)
+ assert.equal(first.preview.prior,0)
+ assert.equal(first.preview.added,18)
+ assert.equal(s.debt,18)
  const copy=JSON.parse(JSON.stringify(s))
- assert.equal(forecast(copy).added,2)
+ assert.equal(forecast(copy).added,0)
  options(copy);options(copy)
  assert.deepEqual(copy,s)
- advance(copy,0)
- assert.equal(s.debt,copy.debt)
-})
-test('残金19万円、負債を背負う小口改修だけが会社を救う',()=>{
- const s=start(30)
- while(s.turn<3)advance(s,choose(s,'先読み'))
- order(s,shopChoice(s,'先読み'))
- assert.equal(s.cash,19)
- const safe=options(s).filter(c=>!c.fatal)
- assert.deepEqual(safe.map(c=>[c.money,c.debt]),[[5,1]])
- assert.equal(run(30,'先読み').end,'survived')
+ while(s.turn<length-1){
+   if(s.meeting)order(s,-1)
+   advance(s,choose(s,'資産'))
+ }
+ assert.equal(s.incident.added,0)
+ assert.equal(s.incident.prior,s.debt)
 })

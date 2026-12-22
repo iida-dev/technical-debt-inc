@@ -31,7 +31,7 @@ export function start(seed=Math.floor(Math.random()*4294967296)){
    slot.treat=random()<.5?0:1
    slot.outsource=random()<.5?2:3
  }
- return {seed:seed>>>0,hp:70,cash:62,debt:42,meeting:false,incident:null,boost:false,owned:[],turn:0,route,log:[],end:''}
+ return {seed:seed>>>0,hp:70,cash:62,debt:0,meeting:false,preview:null,incident:null,boost:false,owned:[],turn:0,route,log:[],end:''}
 }
 
 export function encounter(s){
@@ -78,23 +78,15 @@ export function order(s,index){
  return true
 }
 
-// A forecast is pure. At the end of week six freeze this breakdown and
-// book only the uncovered debt once, before choosing how to survive.
+// The preview records newly exposed debt. The crisis uses the debt still
+// outstanding on the day it arrives.
 export function forecast(s){
  if(s.incident)return s.incident
- const i=act(s),{power:base,shock,issue,block}=bosses[i]
- const steps=[]
- let added=shock,guard=0
- for(const id of [...s.owned].sort((a,b)=>assets[a].shield[i]-assets[b].shield[i])){
-   const value=assets[id].shield[i]
-   const blocked=Math.min(added,block[id]||0)
-   guard+=value
-   added-=blocked
-   const power=Math.max(0,base+Math.ceil((s.debt+added)/4)-guard)
-   if(value||blocked)steps.push({id,value,blocked,added,power})
- }
- const extra=Math.ceil((s.debt+added)/4)
- return {base,issue,shock,added,prior:s.debt,extra,steps,power:Math.max(0,base+extra-guard)}
+ const {power:base,shock,issue}=bosses[act(s)]
+ const added=s.preview||s.end?0:shock
+ const prior=s.debt
+ const extra=Math.ceil((prior+added)/3)
+ return {base:extra?base:0,issue,shock,added,prior,extra,power:extra?base+extra:0}
 }
 
 // Coworker actions are public before the choice. No hidden roll on click.
@@ -113,8 +105,8 @@ export function colleagues(s){
 }
 
 function crisis(s){
- const {power:p,steps}=forecast(s)
- const ids=steps.map(v=>v.id)
+ const {power:p}=forecast(s)
+ const ids=[]
  if(!p){
    if(act(s)===2)return ['いつも通り起動','ログを見守る','先輩とコーヒー'].map(label=>({label,hp:0,money:0,debt:0,ids}))
    return [
@@ -131,6 +123,7 @@ function crisis(s){
 }
 function work(s,event,c){
  let {hp,money,debt}=c
+ if(debt<0)debt-=2
  const side=colleagues(s)
  const used=new Set()
  const pressure=event.tags.includes('休息')?0:Math.floor(s.debt/18)
@@ -195,14 +188,17 @@ export function advance(s,index){
  s.log.push(result)
  if(!s.hp)s.end='burnout'
  else if(!s.cash)s.end='closed'
- else if(s.turn===total-1)s.end=boss.power===0?'quiet':index===2?'partial':'survived'
+ else if(s.turn===total-1)s.end=s.debt===0?'quiet':index===2?'partial':'survived'
  else{
    s.turn++
    s.incident=null
-   if(until(s)===0){
-     s.incident=forecast(s)
-     s.debt+=s.incident.added
+   if(s.turn%length===0)s.preview=null
+   if(s.turn%length===1||(!s.preview&&until(s)===0)){
+     s.preview={...forecast(s),turn:s.turn}
+     s.debt+=s.preview.added
+     result.preview=s.preview
    }
+   if(until(s)===0)s.incident=forecast(s)
    s.meeting=s.turn%length===3
  }
  return result
