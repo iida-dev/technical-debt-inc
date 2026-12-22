@@ -2,16 +2,16 @@ function asset(name,icon,description,effect){
  return {name,icon,description,effect}
 }
 const core={
- test:asset('自動テスト','✓','負債を減らす仕事の消耗を6軽減',{save:6,when:"clean"}),
+ test:asset('自動テスト','✓','負債を減らす仕事のダメージを6軽減',{save:6,when:"clean"}),
  review:asset('コードレビュー','目','腐佐田と飯田の新しい負債を各2抑える',{prevent:2}),
- ci:asset('CI/CD','▶','売上20万以上で消耗を4軽減',{save:4,when:"large"}),
+ ci:asset('CI/CD','▶','売上20万以上でダメージを4軽減',{save:4,when:"large"}),
  ai:asset('AI補完','✦','売上がある仕事で収入+5万、負債+2',{income:5,risk:2,when:"paid"}),
- lib:asset('共通ライブラリ','箱','負債を増やさない仕事の消耗を3軽減',{save:3,when:"safe"}),
- docs:asset('設計ノート','本','資産を獲得する仕事の消耗を6軽減',{save:6,when:"asset"}),
- docker:asset('コンテナ','▤','売上のない仕事の消耗を7軽減',{save:7,when:"unpaid"}),
- logs:asset('監視基盤','波','HPが35以下なら消耗を5軽減',{save:5,when:"tired"}),
+ lib:asset('共通ライブラリ','箱','負債を増やさない仕事のダメージを3軽減',{save:3,when:"safe"}),
+ docs:asset('設計ノート','本','資産を獲得する仕事のダメージを6軽減',{save:6,when:"asset"}),
+ docker:asset('コンテナ','▤','売上のない仕事のダメージを7軽減',{save:7,when:"unpaid"}),
+ logs:asset('監視基盤','波','HPが35以下ならダメージを5軽減',{save:5,when:"tired"}),
  split:asset('疎結合設計','◇','負債を減らすとき追加で3解消',{clean:3}),
- modern:asset('新基盤アオバ','葉','負債による追加消耗を3まで軽減',{pressure:3}),
+ modern:asset('新基盤アオバ','葉','負債による追加ダメージを3まで軽減',{pressure:3}),
  master:asset('秘伝のマクロ','鍵','売上20万以上で収入+10万',{income:10,when:"large"}),
  sleep:asset('定時退社文化','月','飯田のHP回復量+6',{heal:6}),
  support:asset('保守契約','￥','通常週の継続売上+4万',{rent:4}),
@@ -24,10 +24,10 @@ export const crew=[
 ]
 export const shopAssets={
  coffee:{...asset('純金コーヒー機','杯','入金のたびにHP+2（同僚の入金も対象）',{toast:2}),price:23},
- pc:{...asset('爆速開発PC','電','通常週の消耗を2軽減',{save:2}),price:26},
+ pc:{...asset('爆速開発PC','電','通常週のダメージを2軽減',{save:2}),price:26},
  lint:{...asset('コピペ検知器','双','腐佐田の追加負債を毎回3抑制',{catch:3}),price:17},
- ide:{...asset('有償IDE','刃','負債を削った次の開発で消耗を8軽減',{boost:8}),price:16},
- audit:{...asset('外部技術顧問','顧','負債20ごとに消耗を1軽減、最大5',{scale:20}),price:21},
+ ide:{...asset('有償IDE','刃','負債を削った次の開発でダメージを8軽減',{boost:8}),price:16},
+ audit:{...asset('外部技術顧問','顧','負債20ごとにダメージを1軽減、最大5',{scale:20}),price:21},
  bot:{...asset('夜間自動運転','夜','通常週の固定費を3万節約',{rent:3}),price:22}
 }
 export const assets={...core,...shopAssets}
@@ -38,9 +38,30 @@ export const services=[
  {name:'重複コード監査',icon:'掃',price:9,remove:8}
 ]
 export const bosses=[
- {title:'OS大型更新',who:1,text:'うちの伝票だけ、印刷すると真っ白になるんだ。',power:18,monster:0,shock:18,issue:'廃止予定の印刷命令'},
- {title:'保守担当の定年',who:1,text:'定年の人から鍵を預かった。で、どのサーバーの鍵だ？',power:24,monster:1,shock:12,issue:'持ち主のいない手順'},
- {title:'旧基盤クルミの廃止',who:2,text:'明朝一番の請求書、いつも通り出せるよね？',power:34,monster:3,shock:12,issue:'旧ランタイムへの依存'}
+ {title:'OS大型更新',who:1,text:'うちの伝票だけ、印刷すると真っ白になるんだ。',monster:0,shock:18,issue:'廃止予定の印刷命令'},
+ {title:'保守担当の定年',who:1,text:'定年の人から鍵を預かった。で、どのサーバーの鍵だ？',monster:1,shock:12,issue:'持ち主のいない手順'},
+ {title:'旧基盤クルミの廃止',who:2,text:'明朝一番の請求書、いつも通り出せるよね？',monster:3,shock:12,issue:'旧ランタイムへの依存'}
+]
+// Time is in hours. Unresolved issues settle together when the shift ends.
+export const incidents=[
+ {hours:7,issues:[
+   {name:'印刷ドライバが停止',time:3,patch:5,loss:{money:13},fast:'docker'},
+   {name:'再試行が止まらない',time:2,patch:4,loss:{hp:12},fast:'logs'},
+   {name:'互換分岐が増殖',time:2,patch:6,loss:{debt:9},auto:'test'},
+   {name:'支店の印刷受付が停止',time:3,patch:5,loss:{sales:3},fast:'ci'}
+ ]},
+ {hours:8,issues:[
+   {name:'本番サーバーに入れない',time:3,patch:5,loss:{hp:14},auto:'docs'},
+   {name:'締め処理の手順が不明',time:3,patch:7,loss:{debt:11},fast:'logs'},
+   {name:'保守窓口が引き継がれていない',time:2,patch:5,loss:{money:15},fast:'support'},
+   {name:'月次請求の担当者が不在',time:3,patch:6,loss:{sales:4},fast:'review'}
+ ]},
+ {hours:9,issues:[
+   {name:'旧ランタイムが起動しない',time:4,patch:8,loss:{hp:18},auto:'modern'},
+   {name:'移行先で請求額がずれる',time:3,patch:7,loss:{money:18},fast:'test'},
+   {name:'旧形式のデータが残る',time:3,patch:8,loss:{debt:13},fast:'type'},
+   {name:'支店との連携が切断',time:2,patch:6,loss:{money:9,debt:5},fast:'split'}
+ ]}
 ]
 export const chapters=['日常の開発と保守','ふくらむ製品','旧基盤からの脱出']
 // Choice fields are HP, gross receipts in 万円, new debt, and optional asset.

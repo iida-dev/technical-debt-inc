@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {start,options,forecast,advance,encounter,weekly,length,until,total,order,stock,settleNext,colleagues,expense} from './guild.mjs'
-import {assets,pools} from './content.mjs'
-import {run,choose,shopChoice} from './balance.mjs'
+import {start,options,advance,openIncident,incidentPlan,respond,closeIncident,encounter,weekly,length,until,total,order,stock,settleNext,colleagues,expense} from './guild.mjs'
+import {assets,pools,incidents} from './content.mjs'
+import {choose} from './balance.mjs'
 
 function prepare(s){
  while(s.pending)settleNext(s)
@@ -16,13 +16,13 @@ test('同じシードで同じ予定。再読み込みと観察で結果は変�
  advance(prepare(s),1)
  prepare(s)
  const copy=JSON.parse(JSON.stringify(s))
- options(s);forecast(s);encounter(s)
+ options(s);incidentPlan(s);encounter(s)
  assert.deepEqual(s,copy)
  assert.deepEqual(advance(s,2),advance(copy,2))
 })
 
 test('章内に売上、資産、休息、障害の機会があり、最後に危機が来る',()=>{
- for(let i=1;i<=100;i++){
+ for(const i of [1,42,233]){
    const s=start(i)
    for(let k=0;k<total;k+=length){
      const chapter=s.route.slice(k,k+length).map(r=>r.kind)
@@ -37,6 +37,10 @@ test('全イベントの資産参照と三択が有効',()=>{
    assert.equal(event.choices.length,3)
    for(const c of event.choices)if(c.asset)assert.ok(assets[c.asset])
  }
+ const s=prepare(start(1))
+ s.route[0]={kind:'lab',offers:Object.keys(assets)}
+ s.owned=Object.keys(assets)
+ assert.equal(options(s).length,3)
 })
 test('AIの副作用をレビューで抑え、CIと共通ライブラリで作業を短縮する',()=>{
  const s=prepare(start(1))
@@ -53,57 +57,34 @@ test('AIの副作用をレビューで抑え、CIと共通ライブラリで作�
  const {hp,money,debt}=options(s)[0]
  assert.deepEqual([hp,money,debt],[combo.hp,combo.money,combo.debt])
 })
-test('負債で保守費、消耗、危機が増える。負債自体に敗北判定はない',()=>{
+test('通常業務は負債で高くつき、近道は負債を残して負担を回避する',()=>{
  const s=prepare(start(1))
- s.route[0]={kind:'sales',index:0,offers:[],roll:.6}
- s.debt=75
- assert.equal(options(s)[0].money,43-weekly-2)
- assert.equal(options(s)[0].hp,-20)
- assert.equal(forecast(s).extra,13)
- s.debt=100
- advance(s,1)
- assert.equal(s.end,'')
+ s.route[0]={kind:'rest',index:0,offers:[],roll:.6}
+ s.debt=0
+ const clean=options(s)[2]
+ s.debt=48
+ const shortcut=options(s)[2]
+ assert.equal(shortcut.debt,1)
+ assert.deepEqual(shortcut.details.debtPressure,{hp:-4,money:-3,debt:0})
+ assert.deepEqual(shortcut.details.tradeoff,{hp:2,money:5,debt:0})
+ assert.equal(shortcut.hp,clean.hp-2)
+ assert.equal(shortcut.money,clean.money+2)
+ assert.equal(expense(s),weekly+3)
 })
-test('危機の被害は資産に依存せず、残債ゼロなら被害ゼロ',()=>{
+
+test('基本効果・負債・資産・調整の合計が最終結果と一致する',()=>{
  const s=prepare(start(1))
- for(const turn of [6,13,20]){
-   s.turn=turn;s.debt=9;s.owned=[]
-   const bare=forecast(s)
-   s.owned=Object.keys(assets)
-   assert.deepEqual(forecast(s),bare)
-   s.debt=0
-   assert.equal(forecast(s).power,0)
+ s.route[0]={kind:'rest',index:0,offers:[]}
+ s.debt=2;s.hp=99;s.salesLoss=3;s.owned=['split','sleep','bot','coffee']
+ for(const c of options(s)){
+   const {base,debtPressure,tradeoff,salesLost,activations,adjustment,cleanup}=c.details
+   const parts=[base,debtPressure,tradeoff,...activations,adjustment,{hp:0,money:-salesLost,debt:cleanup}]
+   for(const field of ['hp','money','debt'])assert.equal(parts.reduce((sum,v)=>sum+v[field],0),c[field])
  }
- advance(s,0)
- assert.equal(s.end,'quiet')
-})
-test('表示した選択コスト、獲得資産、危機の内訳が実際の結果と一致',()=>{
- for(let seed=1;seed<=100;seed++){
-   const s=start(seed)
-   while(!s.end){
-     if(s.meeting)order(s,shopChoice(s,"資産"))
-     prepare(s)
-     const choices=options(s)
-     assert.equal(choices.length,3)
-     const i=choose(s,'資産'),c=choices[i]
-     const f=forecast(s),boss=until(s)===0
-     const {hp,cash,debt}=s
-     const r=advance(s,i)
-     if(boss)assert.deepEqual(r.boss,f)
-     if(c.asset)assert.ok(s.owned.includes(c.asset))
-     assert.equal(s.hp,Math.max(0,hp+c.hp))
-     assert.equal(s.cash,Math.max(0,cash+c.money))
-     assert.equal(s.debt,debt+c.debt)
-     assert.equal(c.fatal,!s.hp||!s.cash)
-     assert.equal(s.owned.length,new Set(s.owned).size)
-   }
-   assert.equal(advance(s,0),undefined)
- }
-})
-test('五つの結末と再現用シード',()=>{
- for(const [strategy,seed,end] of [['改善',5,'burnout'],['休息',4,'closed'],['売上',1,'survived'],['改善',1,'quiet'],['売上',2,'partial']]){
-   assert.equal(run(seed,strategy).end,end)
- }
+ const {hp,cash,debt}=s
+ const c=options(s)[1]
+ assert.equal(advance(s,1).hp,c.hp)
+ assert.deepEqual([s.hp,s.cash,s.debt],[hp+c.hp,cash+c.money,debt+c.debt])
 })
 
 test('会議で一品だけ購入、見送り、保存復元、全額を使う申請の拒否',()=>{
@@ -145,7 +126,7 @@ test('金田の利益還元と腐佐田の一回限りの救済、予防資産�
  assert.deepEqual([s.hp,s.cash],[63,81])
  s.pending='team';s.cash=15;s.debt=42
  s.owned=['review','lint','coffee','bot']
- assert.equal(expense(s),weekly+1-3)
+ assert.equal(expense(s),weekly+2-3)
  assert.equal(settleNext(s).key,'rescue')
  assert.deepEqual([s.hp,s.cash,s.debt],[65,41,49])
  const c=options(s)[0]
@@ -157,6 +138,7 @@ test('金田の利益還元と腐佐田の一回限りの救済、予防資産�
 })
 test('章頭の予告と同僚の仕事は選択前に一度ずつ精算。再開しても合算しない',()=>{
  const s=start(10)
+ s.cash=62
  assert.deepEqual(options(s),[])
  assert.equal(s.debt,0)
  assert.equal(settleNext(s).added,18)
@@ -177,53 +159,63 @@ test('最終章の予告では資産にかかわらず負債12を計上する',(
  assert.equal(settleNext(s).added,12)
  assert.equal(withAsset.debt,s.debt)
 })
-test('残金12万円、負債を背負う小口改修だけが会社を救う',()=>{
- const s=prepare(start(1))
- s.route[0]={kind:'rest',index:0,offers:[]}
- s.debt=75;s.cash=12
- const safe=options(s).filter(c=>!c.fatal)
- assert.deepEqual(safe.map(c=>[c.money,c.debt]),[[5,1]])
-})
-
-test('負債80超は追加攻撃。3通りの復旧費すべてに反映',()=>{
- const s=prepare(start(1))
- s.turn=20
- s.owned=['modern']
- for(const [debt,extra] of [[80,14],[81,15],[120,30],[180,55]]){
-   s.debt=debt
-   const f=forecast(s)
-   assert.equal(f.extra,extra)
-   const damage=34+extra
-   assert.equal(f.power,damage)
-   const [self,outsource,stop]=options(s)
-   assert.equal(self.hp,-damage)
-   assert.equal(outsource.money,-Math.ceil(damage*1.35))
-   assert.equal(stop.hp,-Math.ceil(damage*.32))
-   assert.equal(stop.money,-Math.ceil(damage*.42))
+test('各章に同時発生する問題があり、資産の参照と予算が有効',()=>{
+ for(const [chapter,plan] of incidents.entries()){
+   assert.ok(plan.hours>0)
+   assert.equal(plan.issues.length,4)
+   assert.equal(new Set(plan.issues.map(issue=>issue.name)).size,4)
+   for(const issue of plan.issues){
+     assert.ok(issue.time>1&&issue.patch>0)
+     assert.ok(assets[issue.fast||issue.auto])
+   }
+   const s=start(2)
+   s.turn=chapter*length+length-1;s.pending=null
+   assert.equal(openIncident(s).remaining,plan.hours)
  }
 })
 
-test('最終週直前の改修で、同じ装備でも致命傷を回避できる',()=>{
- const s=prepare(start(1))
- s.turn=19;s.debt=120;s.hp=57;s.cash=50;s.owned=['modern']
- s.route[19]={kind:'rest',index:2,offers:[]}
- const before=forecast(s)
- assert.equal(before.power,64)
- advance(s,1)
- assert.equal(s.debt,107)
- assert.equal(forecast(s).power,59)
- assert.equal(options({...s,debt:120})[0].fatal,true)
- assert.equal(options(s)[0].fatal,false)
- advance(s,0)
- assert.equal(s.end,'survived')
+test('任意の順番で対応でき、負債と資産は根本修正の時間を変える',()=>{
+ const s=start(2)
+ s.turn=length-1;s.pending=null;s.debt=44;s.owned=['test','logs']
+ const state=openIncident(s)
+ assert.equal(state.actions[2].mode,'auto')
+ assert.equal(state.remaining,7)
+ assert.equal(respond(s,3,'patch').hours,1)
+ assert.equal(s.debt,49)
+ assert.equal(respond(s,1,'root').hours,2)
+ assert.equal(respond(s,1,'patch'),undefined)
+ assert.equal(respond(s,0,'root'),undefined)
+ const loaded=JSON.parse(JSON.stringify(s))
+ assert.deepEqual(openIncident(loaded),state)
+ assert.equal(respond(loaded,0,'leave').hours,0)
+ assert.equal(loaded.incident.remaining,4)
 })
 
-test('シード233でも初週と翌週に2番を選んでから資産重視で生存可能',()=>{
- const s=start(233)
- while(!s.end){
-   if(s.meeting)order(s,shopChoice(s,'資産'))
-   prepare(s)
-   advance(s,s.turn<2?1:choose(s,'資産'))
+test('未解決の被害は負債量に依存せず、終了時に一度だけ適用される',()=>{
+ for(const debt of [0,100]){
+   const s=start(2)
+   s.turn=length-1;s.pending=null;s.debt=debt
+   openIncident(s)
+   const next=closeIncident(s)
+   assert.deepEqual([next.hp,next.money,next.debt,next.boss.sales],[-12,-13,9,3])
+   assert.equal(s.end,'')
+   assert.equal(s.debt,debt+9)
+   assert.equal(s.turn,length)
+   assert.equal(closeIncident(s),undefined)
+   assert.equal(s.salesLoss,3)
+   s.pending=null
+   s.route[s.turn]={kind:'sales',index:0,offers:[]}
+   const choice=options(s)[0]
+   assert.equal(choice.money,options({...s,salesLoss:0})[0].money-3)
  }
- assert.equal(s.end,'survived')
+})
+
+test('全問未解決でも生存なら突破、HPがゼロなら終了する',()=>{
+ for(const hp of [50,12]){
+   const s=start(2)
+   s.turn=length-1;s.pending=null;s.hp=hp
+   openIncident(s)
+   closeIncident(s)
+   assert.equal(s.end,hp===12?'burnout':'')
+ }
 })

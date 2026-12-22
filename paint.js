@@ -277,7 +277,7 @@ function room(t,s,scene){
  box(263,109,15,5,cream);box(307,105,8,9,ice)
  for(let i=0;i<Math.min(4,s.owned.length);i++)star(257+i*11,99,4,gold)
  c.restore()
- const ringing=!s.end&&scene.boss&&scene.power>0
+ const ringing=!s.end&&scene.boss&&scene.issues>0
  if(ringing&&Math.sin(t*8)>0)label(219,55,'☎',gold,17)
  // A small office printer. The ordinary weekly print run repeats on Monday.
  const feed=s.end==="quiet"?scene.morning:0
@@ -292,16 +292,11 @@ function room(t,s,scene){
 }
 // New problems drop onto the nearest desks. Above 144, the same crowd grows.
 const perches=[[23,141],[358,143],[122,143],[224,140],[318,137],[53,86],[250,80],[195,65],[330,66],[114,60],[18,60],[363,76],[282,54],[144,88],[76,145],[254,145],[203,144],[129,101],[51,140],[305,85],[219,85],[100,97],[20,101],[357,111]]
-function crowd(t,debt,from,progress,absorb){
+function crowd(t,debt,from,progress){
  const count=n=>Math.min(perches.length,Math.ceil(n/6))
  const old=count(from),now=count(debt)
  for(let i=0;i<Math.max(old,now);i++){
    let [x,y]=perches[i]
-   if(absorb){
-     const pull=Math.min(1,Math.max(0,(progress*1.65-i*.02)))**2
-     x+=(192-x)*pull
-     y+=(84-y)*pull-Math.sin(pull*Math.PI)*35
-   }
    const leaving=i>=now
    const entering=i>=old
    const p=Math.max(0,Math.min(1,progress*1.6-(i%5)*.14))
@@ -315,27 +310,24 @@ function crowd(t,debt,from,progress,absorb){
 export function draw(canvas,s,scene,t){
  c=canvas.getContext('2d')
  c.save()
- const {boss,power,monsterId,result,progress,burst}=scene
+ const {boss,issues,monsterId,result,progress,burst}=scene
  if(result&&result.hp<0&&progress<.35)c.translate(Math.round(Math.sin(t*80)*2),0)
  room(t,s,scene)
  terminal(canvas.height,s,scene,t)
  if(s.end)c.globalAlpha=.6
- crowd(t,scene.to??s.debt,scene.from??s.debt,progress,scene.absorb)
+ crowd(t,scene.to??s.debt,scene.from??s.debt,progress)
  c.globalAlpha=1
  if(scene.film)endingShot(scene,s.end,t,canvas.height)
  if(!s.end){
-   if(boss){
-     const charge=scene.absorb?Math.min(1,progress*1.25):1
-     const attack=power-Math.round((scene.absorb||0)*(1-charge))
-     box(0,0,384,150,power?'#57173488':'#16475455')
+   if(boss&&issues!==undefined){
+     box(0,0,384,150,issues?'#57173488':'#16475455')
      for(let i=0;i<9;i++){
        const y=135-(t*43+i*29)%140
-       box(i*47+4,y,2,9,power?'#ff7966':'#61ffe4')
+       box(i*47+4,y,2,9,issues?'#ff7966':'#61ffe4')
      }
-     if(power>0)monster({id:monsterId,severity:3},193,134,t,1.15+Math.min(.36,attack/140)+(scene.absorb ? .22*charge : 0))
+     if(issues)monster({id:monsterId,severity:3},193,134,t,1.25)
      else {disk(192,79,35,33,'#112847');label(192,92,'✓',ice,40)}
-     label(58,40,attack?'攻撃 '+attack:'被害ゼロ',attack?'#ffaf7d':ice,17)
-     if(scene.absorb&&charge===1)box(0,0,384,150,'#ff774422')
+     label(65,40,issues?'未解決 '+issues+'件':'復旧完了',issues?'#ffaf7d':ice,17)
    }
    if(scene.impact&&!result&&scene.to>scene.from){
      const drops=Math.min(17,scene.to-scene.from)
