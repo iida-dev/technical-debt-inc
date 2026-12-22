@@ -327,7 +327,7 @@ export function draw(canvas,s,scene,t){
      if(power>0)monster({id:monsterId,severity:3},193,134,t,1.15+Math.min(.36,power/140))
      else {disk(192,79,35,33,'#112847');label(192,92,'✓',ice,40)}
    }
-   if(scene.impact&&scene.to>scene.from){
+   if(scene.impact&&!result&&scene.to>scene.from){
      const drops=Math.min(17,scene.to-scene.from)
      for(let i=0;i<drops;i++){
        const p=Math.max(0,Math.min(1,progress*1.7-i*.039))
@@ -335,12 +335,12 @@ export function draw(canvas,s,scene,t){
      }
    }
    if(boss)label(58,40,power?'危機 '+power:'被害ゼロ',power?'#ffaf7d':ice,17)
-   if(scene.impact){
+   if(scene.impact&&!result){
      if(scene.burst)for(let i=0;i<16;i++)star(192+Math.cos(i*4)*progress*138,82+Math.sin(i*4)*progress*64,2,ice)
      box(74,4,236,21,'#100f2ddd')
      label(192,19,scene.banner,scene.burst?ice:'#ffb58b',12)
    }
-   if(result&&!scene.impact){
+   if(result){
      const good=burst||result.asset||result.debt<0
      for(let i=0;i<22;i++){
        const a=i*2.4,dist=progress*(i%6*23+35)
