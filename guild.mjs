@@ -95,9 +95,12 @@ function announce(s){
  return {title,issue,shock,prior,added,steps}
 }
 
+export function debtAttack(debt){
+ return Math.ceil(debt/6)+Math.ceil(Math.max(0,debt-80)/4)
+}
 export function forecast(s){
  const i=act(s),base=bosses[i].power
- const extra=Math.ceil(s.debt/6),steps=[]
+ const extra=debtAttack(s.debt),steps=[]
  let power=base+extra
  for(const id of [...s.owned].sort((a,b)=>assets[a].shield[i]-assets[b].shield[i])){
    const value=assets[id].shield[i]
