@@ -45,22 +45,22 @@ export const bosses=[
 // Time is in hours. Unresolved issues settle together when the shift ends.
 export const incidents=[
  {hours:7,issues:[
-   {name:'印刷ドライバが停止',time:3,patch:5,loss:{money:13},fast:'docker'},
-   {name:'再試行が止まらない',time:2,patch:4,loss:{hp:12},fast:'logs'},
-   {name:'互換分岐が増殖',time:2,patch:6,loss:{debt:9},auto:'test'},
-   {name:'支店の印刷受付が停止',time:3,patch:5,loss:{sales:3},fast:'ci'}
+   {name:'印刷ドライバが停止',time:3,patch:5,loss:{money:19},fast:'docker'},
+   {name:'再試行が止まらない',time:2,patch:4,loss:{hp:18},fast:'logs'},
+   {name:'互換分岐が増殖',time:2,patch:6,loss:{debt:13},auto:'test'},
+   {name:'支店の印刷受付が停止',time:3,patch:5,loss:{sales:5},fast:'ci'}
  ]},
  {hours:8,issues:[
-   {name:'本番サーバーに入れない',time:3,patch:5,loss:{hp:14},auto:'docs'},
-   {name:'締め処理の手順が不明',time:3,patch:7,loss:{debt:11},fast:'logs'},
-   {name:'保守窓口が引き継がれていない',time:2,patch:5,loss:{money:15},fast:'support'},
-   {name:'月次請求の担当者が不在',time:3,patch:6,loss:{sales:4},fast:'review'}
+   {name:'本番サーバーに入れない',time:3,patch:5,loss:{hp:24},auto:'docs'},
+   {name:'締め処理の手順が不明',time:3,patch:7,loss:{debt:17},fast:'logs'},
+   {name:'保守窓口が引き継がれていない',time:2,patch:5,loss:{money:24},fast:'support'},
+   {name:'月次請求の担当者が不在',time:3,patch:6,loss:{sales:6},fast:'review'}
  ]},
  {hours:9,issues:[
-   {name:'旧ランタイムが起動しない',time:4,patch:8,loss:{hp:18},auto:'modern'},
-   {name:'移行先で請求額がずれる',time:3,patch:7,loss:{money:18},fast:'test'},
-   {name:'旧形式のデータが残る',time:3,patch:8,loss:{debt:13},fast:'type'},
-   {name:'支店との連携が切断',time:2,patch:6,loss:{money:9,debt:5},fast:'split'}
+   {name:'旧ランタイムが起動しない',time:4,patch:8,loss:{hp:36},auto:'modern'},
+   {name:'移行先で請求額がずれる',time:3,patch:7,loss:{hp:24,money:46},fast:'test'},
+   {name:'旧形式のデータが残る',time:3,patch:8,loss:{debt:22},fast:'type'},
+   {name:'支店との連携が切断',time:2,patch:6,loss:{hp:22,money:30,debt:12},fast:'split'}
  ]}
 ]
 export const chapters=['日常の開発と保守','ふくらむ製品','旧基盤からの脱出']
