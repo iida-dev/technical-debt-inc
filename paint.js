@@ -263,14 +263,39 @@ function label(x,y,msg,color=cream,size=12){
 // View from my desk. Beyond the screen everyone else carries on working.
 function room(t,s,scene){
  c.drawImage(scenery,0,0)
+ const debt=id=>s.debts.includes(id)
+ const pressure=s.debts.length
+ box(0,0,384,150,pressure>=6?'#16132988':pressure>=3?'#26203a55':'#ffe1ae18')
+ // Blinds, warning lights, tangled floor cables and unstable stacks clear separately.
+ if(debt('spaghetti')){
+   for(let y=12;y<84;y+=8)box(223,y,110,3,'#29213f')
+   for(let i=0;i<4;i++)for(let x=0;x<100;x+=2)box(116+x,140+Math.sin(x*.09+i)*5+i,3,2,i%2?'#9d5260':'#30253c')
+ }
+ if(debt('undocumented')||debt('duplicate')){
+   for(let i=0;i<(debt('duplicate')?6:3);i++){
+     const x=226+(i%2)*4,y=125-i*5
+     box(x-1,y-1,29,5,ink);box(x,y,27,3,i%2?'#c1a487':'#a99aa8')
+     box(x+4,y+1,18,1,'#736078')
+   }
+ }
+ if(debt('legacy')){
+   box(198,66,25,30,'#393344');box(200,68,21,21,'#aa8c82')
+   box(203,71,15,13,'#2e1a31');box(205,75,10,2,'#ed8879')
+   box(206,91,12,3,'#6d4d52')
+ }
+ const chapter=Math.floor(s.turn/7)
+ label(114,33,chapter===0?'MAINT / 01':chapter===1?'PRODUCT / 02':'EOL / 03',pressure>=6?'#ff998f':ice,10)
  for(const [i,x] of [86,169,286].entries()){
    disk(x,131,25,4,'#566087')
    box(x-13,96,22,24,ink);box(x-11,98,18,22,'#3b4b73')
    const walking=i===0?Math.sin(t*1.45)*21:0
    const happy=i===0&&scene.result?.money>0
-   person(i,x-6+walking,114+Math.sin(t*9)*Number(i===0)*2,t,i===1?2.3:2.05,happy,!!s.end&&s.end!=='quiet')
+   person(i,x-6+walking,114+Math.sin(t*9)*Number(i===0)*2,t,i===1?2.3:2.05,happy||i===0&&chapter===1||i===1&&s.turn>=19&&!debt('key'),i===2&&(s.hp<45||!!s.end&&s.end!=='quiet'))
    if(i!==0){
     c.save();c.translate(x,114);c.scale(1.45,1.35);desk(0,0,i===2?1:0,t,true);c.restore()
+   }
+   if(i===2&&pressure>=4){
+     box(x-8,96,17,12,'#271628');label(x,106,'ERR','#ff7888',7)
    }
    if(scene.actor===i&&!s.end)label(x,62,'▼',gold,14)
  }
@@ -278,7 +303,7 @@ function room(t,s,scene){
  box(249,115,74,15,ink);box(251,117,70,11,'#aa686a');box(247,112,78,6,'#ffcf91')
  box(263,109,15,5,cream);box(307,105,8,9,ice)
  c.restore()
- const ringing=!s.end&&scene.boss&&scene.issues>0
+ const ringing=!s.end&&scene.status==='窓口にトラブル'
  if(ringing&&Math.sin(t*8)>0)label(219,55,'☎',gold,17)
  // A small office printer. The ordinary weekly print run repeats on Monday.
  const feed=s.end==="quiet"?scene.morning:0
@@ -310,7 +335,7 @@ function crowd(t,current,previous,progress){
 export function draw(canvas,s,scene,t){
  c=canvas.getContext('2d')
  c.save()
- const {boss,issues,monsterId,result,progress,burst}=scene
+ const {result,progress,burst}=scene
  if(result&&result.hp<0&&progress<.35)c.translate(Math.round(Math.sin(t*80)*2),0)
  room(t,s,scene)
  terminal(canvas.height,s,scene,t)
@@ -319,16 +344,6 @@ export function draw(canvas,s,scene,t){
  c.globalAlpha=1
  if(scene.film)endingShot(scene,s.end,t,canvas.height)
  if(!s.end){
-   if(boss&&issues!==undefined){
-     box(0,0,384,150,issues?'#57173488':'#16475455')
-     for(let i=0;i<9;i++){
-       const y=135-(t*43+i*29)%140
-       box(i*47+4,y,2,9,issues?'#ff7966':'#61ffe4')
-     }
-     if(issues)monster({id:monsterId,severity:3},193,134,t,1.25)
-     else {disk(192,79,35,33,'#112847');label(192,92,'✓',ice,40)}
-     label(65,40,issues?'未解決 '+issues+'件':'復旧完了',issues?'#ffaf7d':ice,17)
-   }
    if(scene.impact&&!result){
      if(scene.burst)for(let i=0;i<16;i++)star(192+Math.cos(i*4)*progress*138,82+Math.sin(i*4)*progress*64,2,ice)
      box(74,4,236,21,'#100f2ddd')
@@ -383,7 +398,7 @@ function terminal(height,s,scene,t){
    }
    const cy=152+h/2
    box(191,158,1,h-12,'#32476a')
-   label(277,cy-1,s.end?'ひとふで':scene.boss?'切り替え作業中':'飯田の作業端末',ice,12)
+   label(277,cy-1,s.end?'ひとふで':'飯田の作業端末',ice,12)
    label(277,cy+16,s.end==='quiet'?'印刷完了':s.end?'業務終了':scene.status,cream,11)
    const n=Math.min(7,s.debts.length)
    for(let i=0;i<n;i++){
@@ -437,7 +452,7 @@ function endingShot(scene,end,t,height){
    label(0,21,'ひとふで',cream,13)
    box(-32,29,64,5,'#273959');box(-32,29,p*64,5,'#43b89e')
  }else{
-   const partial=end==='partial'||end==='cutover'
+   const partial=end==='cutover'
    box(-56,-55,112,54,ink);box(-53,-52,106,50,'#fff9df')
    box(-81,-40,162,71,ink);box(-78,-37,156,64,'#8ea5c9')
    box(-78,-37,156,20,'#cfdef0');box(-73,-34,146,4,'#f9f7ea')
@@ -455,6 +470,6 @@ function endingShot(scene,end,t,height){
    c.restore()
    if(end==='survived'&&p>.7)label(27,45,'復旧',gold,16)
  }
- if(!failed&&end!=='partial')for(let i=0;i<6;i++)star((i%2?1:-1)*(85+i*4),-40+i*16,2+Math.round(Math.sin(t*4+i)),i%2?ice:gold)
+ if(!failed)for(let i=0;i<6;i++)star((i%2?1:-1)*(85+i*4),-40+i*16,2+Math.round(Math.sin(t*4+i)),i%2?ice:gold)
  c.restore()
 }
