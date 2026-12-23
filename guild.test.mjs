@@ -1,11 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {advance,encounter,future,options,order,settleNext,stage,start,stock,total} from './guild.mjs'
+import {advance,encounter,future,options,order,settleNext,start,stock,total} from './guild.mjs'
 import {crises,debts,pools,startingDebts} from './content.mjs'
 
 function at(turn,held=startingDebts){
  const s=start(10)
- return {...s,turn,pending:null,debts:[...held],stages:Object.fromEntries(held.map(id=>[id,1]))}
+ return {...s,turn,pending:null,debts:[...held]}
 }
 function workday(held){
  const s=at(0,held)
@@ -29,41 +29,34 @@ test('21週間、各章の終盤2週は日常と同じ3択',()=>{
  }
 })
 
-test('ロックを表示して実行を拒否し、段階修正にはHP・残金を使う',()=>{
- const s=workday(['spaghetti','untested'])
+test('ロックは実行できず、除去対象は仕事に紐づく',()=>{
+ const s=workday(['spaghetti','duplicate','untested'])
  assert.equal(options(s)[0].blocked,'spaghetti')
  assert.equal(advance(s,0),undefined)
- const i=options(s).findIndex(c=>c.target)
- assert.ok(i>=0)
- assert.equal(advance(s,i,'legacy'),undefined)
- const r=advance(s,i,'spaghetti')
- assert.deepEqual([r.hp,r.money],[-6,-7])
- assert.equal(stage(s,'spaghetti'),0)
- s.pending=null
- s.route[s.turn]=s.route[0]
- assert.equal(options(s)[0].blocked,null)
+ assert.equal(options(s).some(c=>c.target),false)
+ const r=advance(s,2,'spaghetti')
+ assert.deepEqual(r.removed,['duplicate'])
+ assert.ok(s.debts.includes('spaghetti'))
 })
 
-test('保有中の負債を再取得すると悪化し、修正一回では一段階だけ下がる',()=>{
+test('同じ負債を重ねず、修正一回でその負債を除去する',()=>{
  const s=workday(['duplicate'])
- const result=advance(s,1)
- assert.deepEqual(result.changes,[{id:'duplicate',before:1,after:2}])
+ assert.deepEqual(advance(s,1).gained,[])
+ assert.deepEqual(s.debts,['duplicate'])
  s.pending=null
  s.route[s.turn]=s.route[0]
- assert.equal(options(s)[2].hp,-17)
  advance(s,2)
- assert.equal(stage(s,'duplicate'),1)
- assert.equal(s.debts.filter(id=>id==='duplicate').length,1)
+ assert.deepEqual(s.debts,[])
 })
 
-test('同僚の行動は予告された週に悪化を起こし、除去済みの問題は再燃しない',()=>{
+test('同僚イベントは負債を重ねず、除去済みの問題を再燃させない',()=>{
  for(const [turn,id] of [[1,'hardcode'],[9,'duplicate']]){
    const s={...at(turn,[id]),pending:'team'}
-   assert.deepEqual(settleNext(s).changes,[{id,before:1,after:2}])
+   assert.deepEqual(settleNext(s).gained,[])
    assert.equal(settleNext(s),null)
    const clean={...at(turn,[]),pending:'team'}
    settleNext(clean)
-   assert.equal(stage(clean,id),0)
+   assert.ok(!clean.debts.includes(id))
  }
 })
 
@@ -73,19 +66,18 @@ test('テスト不在の手戻りに重複コードと監視の死角が重な�
  s.pending=null
  assert.equal(encounter(s).title,'修正後の手戻り')
  assert.deepEqual(options(s)[0].effects.map(e=>e.id),['duplicate','blind','blind'])
- const clean={...s,debts:['duplicate','blind'],stages:{duplicate:2,blind:1}}
+ const clean={...s,debts:['duplicate','blind']}
  assert.notEqual(encounter(clean).title,'修正後の手戻り')
 })
 
-test('設備投資は悪化段階に応じた費用で対象をまとめて除去する',()=>{
+test('設備投資は固定の費用で対象を除去する',()=>{
  const s={...at(17,['legacy']),meeting:true,log:[{}]}
- s.stages.legacy=3
  const item=stock(s)[0]
  assert.equal(item.id,'legacy')
- assert.equal(item.price,55)
- assert.equal(order({...s,cash:55},0),undefined)
- assert.deepEqual(order(s,0).changes,[{id:'legacy',before:3,after:0}])
- assert.equal(s.cash,33)
+ assert.equal(item.price,39)
+ assert.equal(order({...s,cash:39},0),undefined)
+ assert.deepEqual(order(s,0).changes,[{id:'legacy',before:1,after:0}])
+ assert.equal(s.cash,49)
  assert.equal(order(s,0),undefined)
 })
 
@@ -110,9 +102,9 @@ test('最終週の延命は来期費用を引き当て、後日談に具体的�
  assert.equal(c.money,-4)
  advance(s,1)
  assert.equal(s.end,'survived')
- assert.equal(stage(s,'legacy'),2)
+ assert.deepEqual(s.debts,['legacy'])
  assert.match(future(s)[0].text,/延命契約の更新費/)
- assert.equal(future(s)[0].stage,2)
+
 })
 
 test('危機の各週で何も選べない状態を防ぎ、窮地の前金には新規負債が伴う',()=>{

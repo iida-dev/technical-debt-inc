@@ -1,5 +1,5 @@
 import {chapters,crew,debts,forecasts} from './content.mjs'
-import {start,encounter,act,options,advance,weekly,length,stock,order,settleNext,stage,future} from './guild.mjs'
+import {start,encounter,act,options,advance,weekly,length,stock,order,settleNext,future} from './guild.mjs'
 import {draw,portrait} from './paint.js'
 import {debtArt} from './debt-art.js'
 
@@ -10,8 +10,8 @@ const faces=[0,1,0,2]
 const signed=n=>n>0?'+'+n:String(n)
 const button=(cmd,text,primary=false)=>'<button data-cmd="'+cmd+'" class="action '+(primary?'primary':'')+'">'+text+'</button>'
 const badge=id=>'<img class="debt-icon" alt="" src="'+debtArt(id)+'">'
-const debtButton=(id,level,animation='')=>'<button class="'+animation+'" '+(animation==='curse-out'?'disabled aria-hidden="true" ':'')+'data-debt="'+id+'" aria-label="'+debts[id].name+
- '、段階'+level+'">'+badge(id)+(level>1?'<small class="stage">'+level+'</small>':'')+'</button>'
+const debtButton=(id,animation='')=>'<button class="'+animation+'" '+(animation==='curse-out'?'disabled aria-hidden="true" ':'')+
+ 'data-debt="'+id+'" aria-label="'+debts[id].name+'の影響">'+badge(id)+'</button>'
 const row=(a,b)=>'<div class="row"><span>'+a+'</span>'+b+'</div>'
 const ends={
  quiet:['いつもの朝','何も起きなかった。それが、あなたの仕事の成果だった。'],
@@ -30,7 +30,10 @@ function icon(i){
   p==='.'?'':'<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+colors[p]+'"/>').join('')).join('')+'</svg>'
 }
 let s,failed=false,scene={},last=0
-try{s=JSON.parse(localStorage.getItem(key))}catch{failed=true}
+try{
+ s=JSON.parse(localStorage.getItem(key))
+ if(s)delete s.stages
+}catch{failed=true}
 function save(){
  try{localStorage.setItem(key,JSON.stringify(s))}catch{failed=true}
 }
@@ -62,8 +65,7 @@ function epilogue(){
    $('belt').innerHTML='<span class="gold">'+memory+'</span>'
    say(index?3:who,index?title:last.title,index?reply:line)
    $('choices').className='running credits'
-   $('choices').innerHTML='<small>技術的負債株式会社　／　飯田の仕事ノート</small><h2>'+ (index?title:clock)+'</h2>'+(index?'<div class="result-details">'+(outlook.length?outlook.map(entry=>row(debts[entry.id].name+
-     (entry.stage>1?'（段階'+entry.stage+'）':''),entry.text+(entry.stage>1?' 複数の暫定対応を引き継いだ。':''))).join(''):'<p>'+(s.end==='quiet'?'何も起きなかった。それが、あなたの仕事の成果だった。':'翌月に持ち越す負債はありません。')+'</p>')+'</div>':'<p>'+last.title+'</p>')+button('continue',index?'仕事を終える　▶':'次へ　▶')+button('skip','演出をスキップ')
+   $('choices').innerHTML='<small>技術的負債株式会社　／　飯田の仕事ノート</small><h2>'+ (index?title:clock)+'</h2>'+(index?'<div class="result-details">'+(outlook.length?outlook.map(entry=>row(debts[entry.id].name,entry.text)).join(''):'<p>'+(s.end==='quiet'?'何も起きなかった。それが、あなたの仕事の成果だった。':'翌月に持ち越す負債はありません。')+'</p>')+'</div>':'<p>'+last.title+'</p>')+button('continue',index?'仕事を終える　▶':'次へ　▶')+button('skip','演出をスキップ')
  }
  cut(0)
 }
@@ -79,33 +81,27 @@ function stats(){
 }
 function belt(result){
  const ids=[...s.debts,...(result?.changes??[]).filter(c=>!c.after).map(c=>c.id)]
- $('belt').innerHTML='<button class="bag" data-cmd="bag">負債 ›</button>'+
+ $('belt').innerHTML='<span class="belt-label">負債</span>'+
    (ids.map(id=>{
      const change=result?.changes?.find(c=>c.id===id)
      const animation=change?(change.after>change.before?'curse-in':change.after?'curse-hit':'curse-out'):
        result?.effects?.some(e=>e.id===id)?'curse-hit':''
-     return debtButton(id,stage(s,id)||change?.before||1,animation)
+     return debtButton(id,animation)
    }).join('')||'<span class="gain">負債なし</span>')
 }
 function delta(c){
- return '<small>'+[c.hp?'HP '+signed(c.hp):'',c.money?'残金 '+signed(c.money)+'万':''].filter(Boolean).join(' ／ ')+
-   (c.fatal?' <b class="loss">終了</b>':!c.hp&&!c.money?'HP・残金の増減なし':'')+'</small>'
+ const metric=(label,value,unit='')=>value?'<span class="'+(value>0?'gain':'loss')+'">'+label+' '+signed(value)+unit+'</span>':''
+ const metrics=[metric('HP',c.hp),metric('残金',c.money,'万')].filter(Boolean)
+ return '<small class="delta">'+(metrics.join(' ／ ')||'HP・残金の増減なし')+
+   (c.fatal?' <b class="loss">終了</b>':'')+'</small>'
 }
 function debtChange(c){
- if(c.changes)return c.changes.map(({id,before,after})=>'<span class="'+(after>before?'loss':'gain')+'">'+
-   (after>before?(before?'悪化':'獲得'):after?'軽減':'除去')+'　'+debts[id].name+
-   (before&&after?' '+before+'→'+after:'')+'</span>').join(' ／ ')
- return [c.gained?.length?'<span class="loss">'+c.gained.map(id=>debts[id].name+(stage(s,id)?' 悪化':' 獲得')).join('・')+'</span>':'',
-   c.removed?.length?'<span class="gain">'+c.removed.map(id=>debts[id].name+(stage(s,id)>1&&!c.complete?' 一段階軽減':' 除去')).join('・')+'</span>':''].filter(Boolean).join(' ／ ')
+ return [c.gained?.length?'<span class="loss">獲得　'+c.gained.map(id=>debts[id].name).join('・')+'</span>':'',
+   c.removed?.length?'<span class="gain">除去　'+c.removed.map(id=>debts[id].name).join('・')+'</span>':''].filter(Boolean).join(' ／ ')
 }
 function debtInfo(id){
  const debt=debts[id]
- show(badge(id)+'　'+debt.name,'<p>'+debt.description+'</p>'+
-   (stage(s,id)?'<p>現在の悪化段階 '+stage(s,id)+'。重ねると段階が上がり、通常の修正では一段階ずつ下がります。</p>':''))
-}
-function bag(){
- show('抱えている技術的負債',s.debts.length?s.debts.map(id=>row(badge(id)+'　'+debts[id].name+
-   '　段階 '+stage(s,id),'<small>'+debts[id].description+'</small>')).join(''):'<p>いま抱えている負債はありません。</p>')
+ show(badge(id)+'　'+debt.name,'<p>'+debt.description+'</p>')
 }
 function log(){
  return [...s.log].reverse().map(r=>row((r.turn+1)+'週　'+r.title+
@@ -154,8 +150,7 @@ function render(showEnding=true){
    $('choices').className='ending-actions'
    $('warning').textContent='仕事の記録 ›'
    say(3,...ends[s.end])
-   $('choices').innerHTML=button('bag',s.debts.length?'残存負債を見る':'残存負債なし')+
-     button('replay','後日談をもう一度')+button('new','新しい会社人生へ',true)+button('same','同じシードで再挑戦')
+   $('choices').innerHTML=button('replay','後日談をもう一度')+button('new','新しい会社人生へ',true)+button('same','同じシードで再挑戦')
    return
  }
  if(s.meeting)return shop()
@@ -183,7 +178,7 @@ function render(showEnding=true){
      (c.shutdown?'<small class="loss">請求サービス終了</small>':c.future?'<small class="loss">来期契約の引当 '+c.reserve+'万込み</small>':'')
    return '<div class="choice '+(c.blocked||c.fatal?'fail':'')+'"><button data-choice="'+i+'" '+(c.blocked?'disabled':'')+
      '><i>'+(i+1)+'</i><span><strong>'+c.label+'</strong>'+summary+'</span></button>'+
-     (effects.length||c.target?'<button class="detail" data-choice-info="'+i+'" aria-label="'+c.label+'の内訳">詳細</button>':'')+'</div>'
+     (effects.length?'<button class="detail" data-choice-info="'+i+'" aria-label="'+c.label+'の内訳">詳細</button>':'')+'</div>'
  }).join('')
 }
 function choiceInfo(index){
@@ -191,20 +186,11 @@ function choiceInfo(index){
  if(!c)return
  show(c.label,(c.blocked?row('選べない理由',debts[c.blocked].description):row('補正後',delta(c)))+
    c.effects.map(e=>row(debts[e.id].name,e.reason+(e.hp||e.money?delta(e):''))).join('')+
-   [...c.gained,...c.removed].map(id=>row((c.gained.includes(id)?(stage(s,id)?'悪化　':'獲得　'):(stage(s,id)>1&&!c.complete?'軽減　':'除去　'))+debts[id].name,debts[id].description)).join('')+
-   (c.reserve?row('来期契約の引当','−'+c.reserve+'万'):'')+
-   (c.target?'<p>選んだ負債を一段階下げます。この週の売上機会を使い、HPと残金を支払います。</p>':''))
+   [...c.gained,...c.removed].map(id=>row((c.gained.includes(id)?'獲得　':'除去　')+debts[id].name,debts[id].description)).join('')+
+   (c.reserve?row('来期契約の引当','−'+c.reserve+'万'):''))
 }
-function chooseWork(index,target){
- const c=options(s)[index]
- if(!c||c.blocked)return
- if(c.target&&!target){
-   show('除去する負債を選ぶ','<p>選んだ負債を一段階下げます。'+delta(c)+'</p>'+s.debts.map(id=>
-     '<button class="action" data-target="'+id+'" data-slot="'+index+'">'+badge(id)+'　'+debts[id].name+
-     '<small>段階 '+stage(s,id)+' → '+(stage(s,id)-1)+'。'+debts[id].description+'</small></button>').join(''))
-   return
- }
- const before=[...s.debts],r=advance(s,index,target)
+function chooseWork(index){
+ const before=[...s.debts],r=advance(s,index)
  if(!r)return
  dialog.close()
  animate({title:r.label,text:r.removed.length?'これで、次の仕事は少し身軽になる。':'今週の仕事を確認しよう。',
@@ -241,7 +227,7 @@ function animate(step){
 function present(){
  const {title,who=3,text,from,result,body}=s.presentation
  const change=result?debtChange(result):''
- const banner=result?.changes?.some(c=>!c.after)?'負債除去':result?.removed?.length?'負債を軽減':result?.gained?.length?'負債が増えた':title
+ const banner=result?.changes?.some(c=>!c.after)?'負債除去':result?.gained?.length?'負債が増えた':title
  scene={...scene,actor:faces[who],banner,from:from??s.debts,impact:true,result,
    burst:!!result?.removed?.length,start:performance.now()}
  stats();belt(result)
@@ -270,7 +256,6 @@ document.addEventListener('click',event=>{
  }
  if(el.dataset.choiceInfo!==undefined)return choiceInfo(Number(el.dataset.choiceInfo))
  if(el.dataset.choice!==undefined)return chooseWork(Number(el.dataset.choice))
- if(el.dataset.target)return chooseWork(Number(el.dataset.slot),el.dataset.target)
  if(el.dataset.item!==undefined)return invoice(Number(el.dataset.item))
  if(cmd==='pass')return purchase(-1)
  if(cmd.startsWith('buy'))return purchase(Number(cmd.slice(3)))
@@ -284,7 +269,6 @@ document.addEventListener('click',event=>{
  }
  if(cmd==='reset')return show('今の記録を消して再開しますか？',button('same','同じシード')+button('new','新しいシード')+
    '<label>シード番号<input id="seed" type="number" inputmode="numeric" min="0" max="4294967295" value="'+s.seed+'" required></label>'+button('seed','この番号で始める'))
- if(cmd==='bag')return bag()
  if(cmd==='people')return welcome()
  if(cmd==='warning')return s.end?show('仕事の記録',log()):threat()
  if(cmd==='menu'||cmd==='stats')notes()
