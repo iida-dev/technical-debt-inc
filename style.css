@@ -156,3 +156,46 @@ dialog .action{min-height:44px}
  @keyframes curse-out{to{opacity:0;transform:translateY(-7px) scale(.55)}}
 }
 @media(prefers-reduced-motion:reduce){.curse-out{visibility:hidden}}
+
+/* Keep the action row above the fold on small portrait phones. */
+#screen{height:clamp(116px,39vw,178px);aspect-ratio:auto;overflow:hidden}
+#office{height:100%;object-fit:cover;object-position:center top}
+#story{height:72px}
+#choices.work-choices{
+ grid-template-columns:repeat(3,minmax(0,1fr));
+ grid-auto-rows:auto;
+ align-items:start;
+}
+.work-choices .choice{
+ display:flex;flex-direction:column;align-items:stretch;
+ padding:0;gap:0;min-width:0;border-radius:6px;
+}
+.work-choices .choice [data-choice]{
+ display:block;width:100%;min-height:126px;padding:6px;
+}
+.work-choices .choice [data-choice]>span{display:block}
+.work-choices .choice [data-choice] i{
+ display:inline-block;margin-bottom:4px;padding:0 4px;font-size:10px;
+}
+.work-choices .choice strong{display:block;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.work-choices .choice small{display:block;font-size:10px;line-height:1.35;overflow-wrap:anywhere}
+.work-choices .choice .detail{width:100%;height:44px;border-left:0;border-top:1px solid #4d6085}
+#choices.ending-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ending-actions .action,.shop .action{min-height:44px}
+
+dialog[open]{display:flex;overflow:hidden}
+#sheet{width:100%;min-width:0;min-height:0;display:flex;flex-direction:column}
+#sheet>h2,.sheet-actions{flex:none}
+.sheet-content{min-height:0;overflow:auto;overscroll-behavior:contain}
+.sheet-actions{padding-top:5px}
+.sheet-actions .action{margin:0}
+.onboarding{padding:12px}
+.onboarding .crew{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:8px;
+}
+.crew-card{min-width:0;padding:6px;background:#101d34;border-radius:6px;text-align:center}
+.crew-card canvas{width:48px;height:48px;margin:auto;background:#f4c289;border:2px solid #bb8066;border-radius:5px}
+.onboarding .crew-card h3{margin:3px 0 0;font-size:14px}
+.onboarding .crew-card small{font-size:10px}
+.onboarding .crew-card p{margin:4px 0 0;text-align:left;font-size:11px;line-height:1.4}
+.onboarding .sheet-content>p{font-size:12px;line-height:1.5;margin:7px 0}
