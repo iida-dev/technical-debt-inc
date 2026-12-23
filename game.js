@@ -34,10 +34,12 @@ try{s=JSON.parse(localStorage.getItem(key))}catch{failed=true}
 function save(){
  try{localStorage.setItem(key,JSON.stringify(s))}catch{failed=true}
 }
-function show(title,body){
- $('sheet').innerHTML='<h2>'+title+'</h2>'+body+button('close','机に戻る',true)
+function show(title,body,{layout='',close='机に戻る'}={}){
+ dialog.className=layout
+ $('sheet').innerHTML='<h2>'+title+'</h2><div class="sheet-content">'+body+'</div><footer class="sheet-actions">'+
+   button('close',close,true)+'</footer>'
  if(!dialog.open)dialog.showModal()
- dialog.scrollTop=0
+ $('sheet').querySelector('.sheet-content').scrollTop=0
 }
 const finalNotice='第3章の終盤に腐佐田の定年と旧基盤のサポート終了が重なります。属人化と旧基盤依存を先に除去すれば、引き継ぎと請求は予定どおり進みます。'
 function epilogue(){
@@ -124,10 +126,11 @@ function welcome(){
    say(3,'入社初日','机を見たら、前任者の置き土産でいっぱいだった。')
    $('choices').innerHTML=''
  }
- show('入社初日',crew.map(p=>row(p.name+'　'+p.role,'<small>'+p.line+'</small>')).join('')+
-   '<p>引き継いだ負債は、仕事のやり方を一つずつ奪います。負債を除去して、仕事の選択肢を取り戻そう。</p>'+
-   '<p class="gold">'+finalNotice+'</p>')
- $('sheet').lastElementChild.textContent='席につく'
+ show('入社初日','<div class="crew">'+crew.map(p=>'<article class="crew-card"><canvas width="27" height="27" aria-hidden="true"></canvas>'+
+   '<h3>'+p.name+'</h3><small>'+p.role+'</small><p>'+p.line+'</p></article>').join('')+'</div>'+
+   '<p>引き継いだ負債を取り除き、仕事の選択肢を取り戻そう。</p>'+
+   '<p class="gold">'+finalNotice+'</p>',{layout:'onboarding',close:'席につく'})
+ $('sheet').querySelectorAll('canvas').forEach((canvas,i)=>portrait(canvas,i))
 }
 function threat(){
  const [title,description]=forecasts[act(s)]
@@ -148,6 +151,7 @@ function render(showEnding=true){
  $('choices').className=''
  if(s.end){
    if(showEnding)return epilogue()
+   $('choices').className='ending-actions'
    $('warning').textContent='仕事の記録 ›'
    say(3,...ends[s.end])
    $('choices').innerHTML=button('bag',s.debts.length?'残存負債を見る':'残存負債なし')+
@@ -169,6 +173,7 @@ function render(showEnding=true){
    save()
  }
  const event=encounter(s)
+ $('choices').className='work-choices'
  $('choices').scrollTop=0
  say(event.who,event.title,event.text)
  $('choices').innerHTML=options(s).map((c,i)=>{
