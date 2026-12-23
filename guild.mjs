@@ -1,11 +1,11 @@
-import { calendar, effort, estimate, weekly } from './modifiers.mjs'
+import { calendar, initial, total, effort, estimate, weekly } from './modifiers.mjs'
 export { effort, estimate, weekly }
 import { acts, debts, events } from './content.mjs'
 
 export const chapter = (s) => acts[Math.floor((s.week - 1) / 7)]
 export const due = (s) => Math.ceil(s.week / 7) * 7
 export const alive = (s) => s.hp > 0 && s.cash > 0
-export const held = (s) => debts.map((_, i) => i).filter((i) => i in s.progress)
+export const held = (s) => debts.map((_, i) => i).filter((i) => i in s.remaining)
 export const encounter = (s) => events[s.route[s.week - 1].event]
 
 function intro(s) {
@@ -32,11 +32,11 @@ export function start(random = Math.random) {
   })
   const s = {
     week: 1,
-    hp: 90,
-    cash: 95,
+    hp: 96,
+    cash: 110,
     route,
-    progress: Object.fromEntries(debts.map((_, id) => [id, 0])),
-    extra: {},
+    remaining: initial(),
+    worse: {},
     history: [],
     avoided: 0,
     pages: [],
@@ -52,51 +52,44 @@ function apply(s, p) {
   s.hp = Math.max(0, Math.min(100, s.hp + (p.hp || 0)))
   s.cash = Math.max(0, s.cash + (p.cash || 0))
   if (p.gain != null) {
-    if (s.credited) delete s.credited[p.gain]
-    p.change = p.gain in s.progress ? '悪化' : '獲得'
-    if (p.change === '悪化') {
-      if (s.progress[p.gain] === 0) {
-        // 新たな複製分も直す必要がある。進捗の表示は常に0〜100%。
-        s.extra[p.gain] = (s.extra[p.gain] || 0) + 1
-        p.detail = '追加作業＋1回'
-      } else {
-        s.progress[p.gain] = 0
-        p.detail = '改善が0%に戻った'
-      }
-    } else s.progress[p.gain] = 0
+    const id = p.gain
+    if (id in s.remaining) {
+      s.remaining[id] = Math.round(s.remaining[id] * 100 + 100) / 100
+      s.worse[id] = (s.worse[id] || 0) + 1
+      p.change = '悪化'
+      p.detail = '残り' + s.remaining[id] + '工数 ・ 日常の悪影響が15ポイント増加'
+    } else {
+      s.remaining[id] = debts[id].units
+      p.change = '獲得'
+    }
   }
 }
 
 export function work(s, action, id) {
   if (s.pages.length || s.ended) return
-  if (['buy', 'fix'].includes(action) && !(id in s.progress)) return
+  if (action === 'fix' && !(id in s.remaining)) return
   const p = estimate(s, action, id)
-  if (action === 'buy' && s.cash + p.cash <= 0) return
+
   const result = { ...p, who: '心', face: 0, title: '今週の仕事' }
-  if (p.step) {
+  if (action === 'fix') {
     const d = debts[id]
     result.id = id
     if (p.done) {
-      delete s.progress[id]
-      delete s.extra[id]
+      delete s.remaining[id]
+      delete s.worse[id]
       if (s.credited) delete s.credited[id]
       const target = debts.findIndex((x) => x.fasterWith === id)
-      if (target in s.progress && effort(s, target).faster)
+      if (target in s.remaining && effort(s, target).faster)
         result.unlock = debts[target].name + 'の次の改善が＋100%！'
       result.face = 1
       result.line = d.joy
       result.change = '除去'
     } else {
       if (action === 'fix' && effort(s, id).faster) (s.credited ??= {})[id] = true
-      s.progress[id] = p.progressAfter
-      s.extra[id] = p.extraAfter
-      result.line = p.extraAfter
-        ? '追加作業を進めた。あと' + Math.round(p.extraAfter * effort(s, id).base) + '%分だ。'
-        : action === 'buy'
-          ? '機材が届いた！ ' + d.work + '。残りは僕の手でも進められそうだ。'
-          : d.work + '。ここまで動いた！ 続きは明日の僕に任せよう。'
+      s.remaining[id] = p.left
+      result.line = d.work + '。今週は' + p.step + '工数分、未来の僕を助けたぞ。'
     }
-    result.title = action === 'fix' ? '改善' : '投資'
+    result.title = '改善'
   } else if (action === 'rest') {
     result.title = '休憩'
     result.face = 1
@@ -130,31 +123,61 @@ export function work(s, action, id) {
   s.pages.push({ ...e, title: '終業まぎわ', after: true })
 }
 
-export function cascade(s) {
-  const hits = chapter(s)
-    .checks.map(([id]) => id)
-    .filter((id) => id in s.progress)
-  if (hits.length < 2) return null
-  const final = due(s) === 21
-  const loss = final ? 36 : 18 * (hits.length - 1)
-  return {
-    title: '連鎖障害 ・ 緊急対応',
-    who: '心',
-    face: 4,
-    hits,
-    climax: true,
-    hp: -loss,
-    cash: -loss,
-    line: [
-      '検収のやり直しが重なった。僕は全店を回り、速達で差し替えを送った。',
-      '二本の出荷が同時に止まった。応援を呼んで、僕も朝まで復旧にあたった。',
-      '延長した基盤を動かせる人がいない。僕は顧問料を上乗せして、腐佐田さんと夜を明かした。',
-    ][due(s) / 7 - 1],
-  }
+export function threat(s) {
+  const parts = chapter(s).checks.map(([id, bad, good, base]) => {
+    const hit = id in s.remaining
+    const worse = s.worse[id] || 0
+    return {
+      id,
+      name: debts[id].name + (hit && worse ? '（悪化＋' + worse + '）' : ''),
+      units: hit ? base + worse : 0,
+      line: hit ? bad : good,
+    }
+  })
+  const hits = parts.filter((x) => x.units)
+  if (hits.length >= 2)
+    parts.push({
+      name: '障害の連鎖',
+      units: 2 * (hits.length - 1),
+      line: hits.map((x) => debts[x.id].name).join(' × ') + '。一つ直すと、別の場所が壊れる……。',
+    })
+  return { parts, max: parts.reduce((n, x) => n + x.units, 0) }
 }
+
+export function options(s) {
+  const p = s.pages[0]
+  if (!p?.respond) return []
+  const fatigue = p.round
+  const hp = 8 + 2 * fatigue + (3 in s.remaining ? 2 : 0)
+  const cash = 16 + 3 * fatigue + (2 in s.remaining ? 4 : 0)
+  return [
+    { name: '自力対応', hp: -Math.min(hp, s.hp), cash: 0, units: Math.min(2, p.load) },
+    { name: '外部応援', hp: 0, cash: -Math.min(cash, s.cash), units: Math.min(3, p.load) },
+  ]
+}
+export function respond(s, index) {
+  const pick = options(s)[index]
+  if (!pick) return
+  const p = s.pages[0]
+  apply(s, { ...pick, climax: true })
+  p.previous = p.load
+  p.load -= pick.units
+  p.round++
+  if (!alive(s)) return end(s)
+  p.respond = p.load > 0
+  p.face = p.load ? 3 : 1
+  p.title = p.load ? '緊急対応 ・ ' + p.round + '回完了' : '危機突破'
+  p.line =
+    pick.name +
+    'で' +
+    pick.units +
+    '工数を処理。' +
+    (p.load ? '長引くほど負担が増す。次はどうする？' : '動いた！ でも、根っこはまだ残っている。')
+}
+
 function crisis(s) {
   const { goal, checks } = chapter(s)
-  const hits = checks.filter(([id]) => id in s.progress)
+  const hits = checks.filter(([id]) => id in s.remaining)
   s.pages.push({
     title: '第' + s.week + '週 ・ ' + goal,
     who: '心',
@@ -166,28 +189,43 @@ function crisis(s) {
     ][s.week / 7 - 1],
     climax: true,
   })
-  for (const [id, bad, good, hp, cash] of checks) {
-    const failed = id in s.progress
+  const { parts, max } = threat(s)
+  Object.assign(s.pages.at(-1), { load: 0, max })
+  let load = 0
+  for (const { id, name, units, line } of parts) {
+    load += units
     s.pages.push({
-      title: debts[id].name + (failed ? ' ・ 発動' : ' ・ 回避'),
+      title: name + (units ? ' ＋' + units + '工数' : ' ・ 回避'),
       who: '心',
-      face: failed ? 4 : 1,
-      line: failed ? bad : good,
-      avoided: !failed,
-      hits: failed ? [id] : [],
-      hp: failed ? hp : 0,
-      cash: failed ? cash : 0,
+      face: units ? 4 : 1,
+      line,
+      avoided: !units,
+      hits: units && id != null ? [id] : [],
+      previous: load - units,
+      load,
+      max,
       climax: true,
     })
   }
-  const chain = cascade(s)
-  if (chain) s.pages.push(chain)
+  s.pages.push({
+    title: max ? '緊急対応' : '完全回避',
+    who: '心',
+    face: max ? 3 : 1,
+    line: max
+      ? '今は復旧に集中だ。対応が長引くほど負担が増える。'
+      : '何も起きていない。あのとき直しておいた僕、ありがとう！',
+    load,
+    max,
+    respond: max > 0,
+    round: 0,
+    climax: true,
+  })
   if (s.week === 21)
     s.pages.push({
       who: '腐佐田',
-      face: 2 in s.progress ? 3 : 1,
+      face: 2 in s.remaining ? 3 : 1,
       line:
-        2 in s.progress
+        2 in s.remaining
           ? '来月も呼んでくれ。……旅行は、また今度にするよ。'
           : 'お前、俺の仕事を全部なくしちまったな。ありがとう。明日から、妻と旅行なんだ。',
     })
@@ -206,7 +244,7 @@ function outcome(s) {
   const left = held(s)
   if (!left.length)
     return ['未来をつくる者', '僕がいなくても請求書は届く。来週、久しぶりに有休を取ろう。']
-  if (s.hp <= 25 || (2 in s.progress && left.length >= 3))
+  if (s.hp <= 25 || (2 in s.remaining && left.length >= 3))
     return [
       '第二の腐佐田',
       '「飯田さんしか分からないんです」。新人の声に、僕は昔の自分を聞いた。机には、あの人と同じ二つのマウス。',
@@ -216,7 +254,7 @@ function outcome(s) {
       '資金でつないだ明日',
       '金田さんの通帳には、僕らが稼いだ分だけ穴が開いた。買えたのは、直すための時間だ。',
     ]
-  if (left.length <= 2 && !(2 in s.progress) && !(7 in s.progress))
+  if (left.length <= 2 && !(2 in s.remaining) && !(7 in s.remaining))
     return ['未来をつくる者', '僕が休んだ日の締め処理を、後輩が一人で終えていた。']
 }
 function end(s) {
@@ -236,7 +274,7 @@ function end(s) {
       ? '金田さんが最後の給与を振り込んだ。僕は「ひとふで」の電源を落とした。'
       : !s.hp
         ? '体が動かなかった。僕は自分のために、退職届を書いた。'
-        : 2 in s.progress
+        : 2 in s.remaining
           ? '送別会の翌朝、僕はまた腐佐田さんに電話をかけた。'
           : '駅で腐佐田さんを笑って見送った。僕のポケットで、電話は一度も鳴らなかった。',
     '僕が納品したのは' +
@@ -252,9 +290,9 @@ function end(s) {
     for (const id of left)
       lines.push(
         debts[id].future +
-          (s.progress[id]
+          (s.remaining[id] < total(s, id)
             ? ' 途中まで直した続きを、僕は開いた。'
-            : s.extra[id]
+            : s.worse[id]
               ? ' 同じ問題が別の現場にも残った。'
               : ''),
       )
@@ -269,7 +307,7 @@ function end(s) {
 
 // ページを開いた時だけ効果を反映。再表示や再読込では再適用しない。
 export function next(s, accept = false) {
-  if (!s.pages.length || (s.ended && s.pages.length === 1)) return
+  if (s.pages[0]?.respond || !s.pages.length || (s.ended && s.pages.length === 1)) return
   const page = s.pages.shift()
   if (!s.ended && !alive(s)) return end(s)
   if (page.after === true) {
@@ -306,11 +344,11 @@ export function recap(s) {
   else if (outcome(s)) title = outcome(s)[0]
   else if (own >= 3 && own === removed) title = '孤独なリファクタラー'
   else if (deliveries >= 8 && deliveries > removed && s.cash >= 100) title = '現金至上主義者'
-  else if (2 in s.progress && 7 in s.progress) title = '黒魔術の継承者'
-  else if (removed - own >= 4) title = '投資の達人'
+  else if (2 in s.remaining && 7 in s.remaining) title = '黒魔術の継承者'
+
   // 週間イベントと固定費を除いて開発を比較する。
-  function quote(progress) {
-    const { hp, cash } = estimate({ ...s, progress }, 'dev', null, [])
+  function quote(remaining, worse = {}) {
+    const { hp, cash } = estimate({ ...s, remaining, worse, hp: 100 }, 'dev', null, [])
     return { damage: -hp, sales: cash + weekly }
   }
   return {
@@ -321,7 +359,7 @@ export function recap(s) {
     avoided,
     deliveries,
     left,
-    before: quote(Object.fromEntries(debts.map((_, id) => [id, 0]))),
-    after: quote(s.progress),
+    before: quote(initial()),
+    after: quote(s.remaining, s.worse),
   }
 }
