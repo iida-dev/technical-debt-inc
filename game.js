@@ -1,6 +1,8 @@
+import { thisWeek } from './modifiers.mjs'
 import { acts, debts, jobs, events } from './content.mjs'
 import {
   start,
+  cascade,
   effort,
   recap,
   work,
@@ -22,6 +24,10 @@ try {
   s = JSON.parse(localStorage.getItem(key))
 } catch {}
 s ??= start()
+if (!s.route[0].notices) {
+  const fresh = start()
+  s.route.forEach((r, i) => (r.notices = fresh.route[i].notices))
+}
 if (s.avoided == null) {
   s.partial = s.week >= 7
   s.avoided = 0
@@ -82,9 +88,6 @@ function render() {
     face: s.hp < 25 ? 4 : 0,
     line:
       (e?.gain != null ? '今週末、' + e.who + 'さんの変更で' + gain(e.gain) + '。' : '') +
-      '今週の依頼は「' +
-      jobs[project(s)] +
-      '」。' +
       (eta === 0
         ? '本番前、最後の一手だ。'
         : s.hp < 35
@@ -111,15 +114,7 @@ function render() {
   if (p.unlock)
     $('#story').insertAdjacentHTML('beforeend', '<small class="good">' + p.unlock + '</small>')
   if (!current) {
-    const pending = chapter(s).checks.filter(([i]) => i in s.progress)
-    $('#story').insertAdjacentHTML(
-      'beforeend',
-      '<div class="memo">' +
-        (pending.length
-          ? '本番までに直したい　' + pending.map(([id]) => debts[id].name).join('・')
-          : '本番の準備は万全だ。') +
-        '</div>',
-    )
+    $('#story').insertAdjacentHTML('beforeend', '<div class="memo">' + notices() + '</div>')
   }
   $('#story').scrollTop = 0
   $('#belt').innerHTML =
@@ -170,10 +165,10 @@ function info(id) {
     '<p>改善策　' +
     d.work +
     '</p>' +
-    '<p>自力ならあと' +
+    '<p>通常ならあと' +
     effort(s, id).remaining +
     '週 ／ 設備投資なら1週（固定費込み' +
-    (weekly + effort(s, id).price) +
+    -estimate(s, 'buy', id).cash +
     '万円）</p>' +
     synergy(id) +
     acts
@@ -186,6 +181,7 @@ function info(id) {
   )
 }
 function forecast() {
+  const chain = cascade(s)
   const changes = s.route
     .slice(s.week - 1, due(s))
     .map((r, i) => [s.week + i, events[r.event]])
@@ -196,7 +192,8 @@ function forecast() {
     )
   show(
     '第' + due(s) + '週　' + chapter(s).goal,
-    'その週の行動後、残っている負債だけが発動します。' +
+    'その週の行動後、残った負債が発動。2件以上で連鎖します。' +
+      (chain ? '<p>今のままなら連鎖でさらに' + numbers(chain) + '</p>' : '') +
       chapter(s)
         .checks.map(([id, , , hp, cash]) =>
           id in s.progress
@@ -222,28 +219,33 @@ function synergy(id, compact = false) {
   const { canSave, faster } = effort(s, id)
   if (canSave) {
     const name = debts[debts[id].fasterWith].name
-    if (compact) return faster ? '<span class="good">1週短縮済み</span>' : name + '除去で−1週'
+    if (compact) return faster ? '<span class="good">進捗＋100%</span>' : name + '除去で＋100%'
     return faster
-      ? '<span class="good">' + name + '除去済み ・ 1週短縮中</span>'
-      : name + 'を先に直すと1週短縮'
+      ? '<span class="good">' + name + '除去済み ・ 次の進捗＋100%</span>'
+      : name + 'を先に直すと次の進捗＋100%'
   }
   const target = debts.findIndex((d) => d.fasterWith === id)
   return target in s.progress && effort(s, target).canSave
-    ? (compact ? '' : '除去で') + debts[target].name + 'が1週短縮'
+    ? (compact ? '' : '除去で') + debts[target].name + 'の進捗＋100%'
     : ''
 }
 
 function targetButton(action, id) {
-  const { remaining, price } = effort(s, id)
-  const label = action === 'fix' ? '残り' + remaining + '週' : price + weekly + '万円'
-  const hint = synergy(id, true)
-  const extra = s.extra[id] ? '＋追加' + s.extra[id] : ''
+  const p = estimate(s, action, id)
+  const label =
+    action === 'fix'
+      ? p.done
+        ? '除去'
+        : s.extra[id]
+          ? '改善後' + p.after + '%'
+          : '＋' + p.step + '%'
+      : -p.cash + '万'
+  const hint = action === 'fix' ? synergy(id, true) : '通常の自力なら' + effort(s, id).remaining + '週'
+  const extra = s.extra[id] ? '追加' + s.extra[id] : ''
   return button(
     action + '-' + id,
     icon(id) + debts[id].name,
-    s.progress[id] +
-      '%' +
-      extra +
+    (extra || s.progress[id] + '%') +
       ' ／ ' +
       label +
       (hint ? '<span class="hint">' + hint + '</span>' : ''),
@@ -284,11 +286,108 @@ function showRecap() {
   page.scrollTop = 0
 }
 
+const actionName = { dev: '開発', fix: '改善', buy: '投資', rest: '休息' }
+const labels = { damage: 'ダメージ', sales: '売上', advance: '進捗', cost: '費用', heal: '回復' }
+function percentage(key, rate) {
+  const good = ['damage', 'cost'].includes(key) ? rate < 0 : rate > 0
+  return (
+    '<span class="' +
+    (rate ? (good ? 'good' : 'bad') : '') +
+    '">' +
+    (rate > 0 ? '＋' : '') +
+    rate +
+    '%</span>'
+  )
+}
+function notices() {
+  const list = thisWeek(s)
+  return (
+    list
+      .map(
+        ([name, action, key, rate]) =>
+          '<div>' +
+          name +
+          '　' +
+          actionName[action] +
+          '・' +
+          labels[key] +
+          percentage(key, rate) +
+          '</div>',
+      )
+      .join('') || '今週はいつもどおり。'
+  )
+}
+function breakdown(p) {
+  const metrics = Object.entries(p.metrics)
+  const summary = metrics
+    .map(
+      ([key, m]) =>
+        labels[key] +
+        m.value +
+        ({ sales: '万', cost: '万', advance: '%' }[key] || '') +
+        '（' +
+        percentage(key, m.rate) +
+        '）',
+    )
+    .join(' ／ ')
+  return (
+    '<details class="math"><summary>' +
+    summary +
+    '<small>補正の内訳を見る</small></summary>' +
+    metrics
+      .map(
+        ([key, m]) =>
+          '<p><strong>' +
+          labels[key] +
+          '　基本 ' +
+          m.base +
+          '</strong></p>' +
+          m.parts
+            .map(
+              (part) =>
+                '<div>' + part.source + ' ・ ' + part.name + ' ' + percentage(key, part.rate) + '</div>',
+            )
+            .join('') +
+          '<p>合計 ' +
+          percentage(key, m.rate) +
+          ' → ' +
+          m.value +
+          '</p>',
+      )
+      .join('') +
+    '<small>基本値に合計率を適用して四捨五入。回復と改善は残り分まで。</small></details>'
+  )
+}
+function crisisPreview(p, id) {
+  if (s.week !== due(s)) return ''
+  const after = { ...s, progress: { ...s.progress } }
+  if (p.done) delete after.progress[id]
+  const chain = cascade(after)
+  const loss = { hp: chain?.hp ?? 0, cash: chain?.cash ?? 0 }
+  for (const [key, , , hp, cash] of chapter(s).checks) {
+    if (key in after.progress) {
+      loss.hp += hp
+      loss.cash += cash
+    }
+  }
+  const fails = s.hp + p.hp + loss.hp <= 0 || s.cash + p.cash + loss.cash <= 0
+  const label = chain ? '危機・連鎖込み' : cascade(s) ? '危機・連鎖回避' : '危機'
+  return (
+    '<small>' +
+    label +
+    '　' +
+    (numbers(loss) || '<span class="good">被害なし</span>') +
+    (fails ? ' <span class="bad">突破不可</span>' : '') +
+    '</small>'
+  )
+}
 function plan(action, id) {
   if (['fix', 'buy'].includes(action) && id == null) {
     show(
       action === 'fix' ? '自分で直す' : '金田社長に設備を申請',
-      (action === 'fix' ? '毎週 HP−7 ・ 固定費10万円' : '追加作業も1週で除去 ・ 固定費込み') +
+      (action === 'fix'
+        ? numbers(estimate(s, 'fix')) + '　今週の進捗を表示'
+        : '追加作業も1週で除去 ・ 固定費込み') +
         '<div class="targets">' +
         (held(s)
           .map((i) => targetButton(action, i))
@@ -301,29 +400,29 @@ function plan(action, id) {
   const p = estimate(s, action, id)
   const risky = p.hp + s.hp <= 0 || p.cash + s.cash <= 0
   const blocked = action === 'buy' && risky
+  let change = ''
+  if (p.step) {
+    const result = p.done
+      ? '改善100% ・ 負債除去'
+      : '改善後 ' + p.after + '%' + (s.extra[id] ? ' ／ 追加作業 残り' + p.extraAfter + '回分' : '')
+    change =
+      icon(id) +
+      '<h3>' +
+      debts[id].name +
+      '　' +
+      progress(id) +
+      '</h3><p>' +
+      debts[id].work +
+      ' ・ ' +
+      debts[id].effect +
+      '</p><strong class="good">' +
+      result +
+      '</strong>'
+  }
   show(
     { dev: jobs[project(s)], rest: '休息', fix: 'リファクタリング', buy: '設備投資' }[action],
-    (p.step
-      ? info(id) +
-        '<p class="good">' +
-        (p.done
-          ? '改善100% ・ 負債除去'
-          : s.extra[id]
-            ? '追加作業を1回分完了'
-            : '今週の改善後 ' + (s.progress[id] + p.step) + '%') +
-        '</p>'
-      : p.impacts
-          .map(
-            ({ key, damage, lost, linked }) =>
-              '<p><strong>' +
-              debts[key].name +
-              '</strong>' +
-              (linked == null ? '' : ' × ' + debts[linked].name) +
-              numbers({ hp: -damage, cash: -lost }) +
-              '</p>',
-          )
-          .join('')) +
-      (action === 'dev' ? '<p>基本　HP−6 ・ 売上44万</p>' : '') +
+    change +
+      breakdown(p) +
       '<p>今週の結果　' +
       numbers(p) +
       '（固定費込み）</p>' +
@@ -336,8 +435,9 @@ function plan(action, id) {
               : '残金が尽きて倒産します。') +
           '</p>'
         : '') +
+      (risky ? '' : crisisPreview(p, id)) +
       (blocked ? '' : button('do-' + action + '-' + id, 'この行動で進む')),
-    p.step ? 'repair' : '',
+    'repair',
   )
 }
 document.addEventListener('click', (event) => {
@@ -350,7 +450,7 @@ document.addEventListener('click', (event) => {
       '技術的負債株式会社',
       '請求ソフト「ひとふで」を育てる21週間。毎週の固定費は' +
         weekly +
-        '万円。HPが尽きれば退職、残金が尽きれば倒産です。<p>開発で売上44万円。自力なら1〜4週。設備投資は残り1週につき10万円で追加作業まで一括除去。負債をタップして効果を確認できます。</p><p>上の予告を押して、危機までに直すものを決めましょう。</p>' +
+        '万円。HPが尽きれば退職、残金が尽きれば倒産です。<p>開発で売上44万円。通常の自力なら1〜4週。設備投資は基本工数1週につき11万円で追加作業まで一括除去。今週の補正は行動の確定前に内訳を確認できます。負債をタップして効果を確認できます。</p><p>上の予告を押して、危機までに直すものを決めましょう。</p>' +
         button('reset', '最初からやり直す'),
     )
   const [cmd, arg, index] = el.dataset.action.split('-')

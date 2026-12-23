@@ -533,3 +533,33 @@ dialog.repair {
     width: 16px;
   }
 }
+.math {
+  clear: both;
+  padding: 9px;
+  margin-top: 8px;
+  background: #efe9db;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.math summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.math summary small {
+  color: #335779;
+  margin-top: 3px;
+}
+.math[open] summary small {
+  display: none;
+}
+.memo {
+  font-size: clamp(12px, 3.45vw, 15px);
+  font-weight: 650;
+}
+@media (max-height: 580px) {
+  .memo {
+    margin-top: 4px;
+    padding: 3px 5px;
+    font-size: 12px;
+  }
+}
