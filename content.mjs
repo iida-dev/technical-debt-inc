@@ -1,55 +1,79 @@
 export const debts={
- spaghetti:{name:'スパゲッティコード',icon:'絡',description:'正攻法で開発する選択肢が使えなくなる。',shop:'絡み合った処理を分割',price:19},
- duplicate:{name:'重複コード',icon:'複',description:'リファクタリングや手戻りでHPダメージ＋5。',shop:'共通部品の整備を外注',price:18},
- untested:{name:'テスト不在',icon:'試',description:'開発や応急処置のあと、次の通常週が手戻り対応になる。',shop:'回帰テストの導入',price:22},
- manual:{name:'手動デプロイ',icon:'手',description:'納品を進めるとHPダメージ＋5。OS更新時に印刷障害が連鎖する。',shop:'デプロイ手順を自動化',price:17},
- key:{name:'属人化',icon:'鍵',description:'保守を任せられない。本番アクセスの根本修正もできず、定年時に障害が連鎖する。',shop:'引き継ぎを有償支援',price:18},
- hardcode:{name:'ハードコード',icon:'固',description:'仕様変更やその場しのぎの回避策でHPダメージ＋5。',shop:'設定の外出しを委託',price:15},
- undocumented:{name:'仕様書不在',icon:'紙',description:'調査・手戻りの費用＋5万円。障害の根本修正は＋1時間。',shop:'仕様の棚卸しを依頼',price:17},
- legacy:{name:'旧基盤依存',icon:'旧',description:'保守費用＋4万円。最終章の重大障害を根本修正できない。',shop:'新基盤アオバへ移行',price:30},
- local:{name:'環境の不一致',icon:'境',description:'本番環境の修正でHPダメージ＋4。OS更新時の印刷ドライバ修正に＋2時間。',shop:'本番と開発の環境を揃える',price:15},
- blind:{name:'監視の死角',icon:'盲',description:'障害調査の費用＋3万円。再試行・締め処理の根本修正に＋2時間。',shop:'監視と通知を整備',price:16},
- dependency:{name:'延命した依存関係',icon:'鎖',description:'保守で費用＋4万円。最終章で古い帳票形式が連鎖する。',shop:'依存ライブラリを更新',price:18}
+ spaghetti:{name:'スパゲッティコード',description:'正攻法で開発する選択肢が使えなくなる。',shop:'絡み合った処理を分割',price:19},
+ duplicate:{name:'重複コード',description:'リファクタリングや手戻りでHPダメージ＋5。',shop:'共通部品の整備を外注',price:18},
+ untested:{name:'テスト不在',description:'開発や応急処置のあと、次の通常週が手戻り対応になる。',shop:'回帰テストの導入',price:22},
+ manual:{name:'手動デプロイ',description:'納品を進めるとHPダメージ＋5。手順を減らさないと大型改修の納品が難航する。',shop:'デプロイ手順を自動化',price:17},
+ key:{name:'属人化',description:'保守を任せられない。定年時に請求処理の引き継ぎが難航する。',shop:'引き継ぎを有償支援',price:18},
+ hardcode:{name:'ハードコード',description:'仕様変更やその場しのぎの回避策でHPダメージ＋5。',shop:'設定の外出しを委託',price:15},
+ undocumented:{name:'仕様書不在',description:'調査・手戻りの費用＋5万円。属人化もあると手戻りの費用がさらに増える。',shop:'仕様の棚卸しを依頼',price:17},
+ legacy:{name:'旧基盤依存',description:'保守費用＋4万円。最終章で基盤のサポートが切れると請求が止まる。',shop:'新基盤アオバへ移行',price:30},
+ local:{name:'環境の不一致',description:'本番環境の修正でHPダメージ＋4。手動デプロイもあると再試行でさらにダメージ。',shop:'本番と開発の環境を揃える',price:15},
+ blind:{name:'監視の死角',description:'障害調査の費用＋3万円。テスト不在もあると手戻りが長引く。',shop:'監視と通知を整備',price:16},
+ dependency:{name:'延命した依存関係',description:'保守で費用＋4万円。応急対応の契約が来期にも残る。',shop:'依存ライブラリを更新',price:18}
 }
 export const startingDebts=['spaghetti','duplicate','untested','manual','key','hardcode','undocumented','legacy']
 export const crew=[
  {name:'金田',role:'社長・60歳',line:'現金が一番や。二番は、現金を稼いでくれる社員や！'},
- {name:'腐佐田',role:'プログラマ・50歳',line:'金田さんとは二十年だ。動く所は触らない。増やすだけ。'},
+ {name:'腐佐田',role:'プログラマ・50歳',line:'この請求ソフトで何度も会社を救ってきた。今は、僕しか知らない仕事が多すぎるね。'},
  {name:'飯田',role:'プログラマ・30歳',line:'入社初日。僕の前任者、変数名が全部ローマ字一文字だ。'}
 ]
-export const bosses=[
- {title:'OS大型更新',who:1,text:'うちの伝票だけ、印刷すると真っ白になるんだ。',monster:0},
- {title:'保守担当の定年',who:1,text:'定年の人から鍵を預かった。で、どのサーバーの鍵だ？',monster:1},
- {title:'旧基盤クルミの廃止',who:2,text:'明朝一番の請求書、いつも通り出せるよね？',monster:3}
+export const chapters=['既存製品の保守','無謀な事業拡大','事業の存続']
+export const forecasts=[
+ ['大口顧客の大型改修','7週目に納品。重複コード・ハードコードが要件対応を、手動デプロイが納品を難しくする。'],
+ ['新製品の開発命令','新製品の試作と発売。スパゲッティコード・重複コード・テスト不在を先に片づけると、使い回せる範囲を見極められる。'],
+ ['旧基盤のEOLと腐佐田の定年','6週目に引き継ぎ、7週目に旧基盤のサポート終了。属人化と旧基盤依存を先に除去すると、それぞれの危機が起きない。']
 ]
-export const incidents=[
- {hours:7,chain:{source:0,after:3,debt:'manual',issue:{name:'印刷待ちで受付が詰まる',time:2,patch:'blind',loss:{hp:8,money:8}}},issues:[
-   {name:'印刷ドライバが停止',time:3,patch:'local',slow:'local',loss:{money:19}},
-   {name:'再試行が止まらない',time:2,patch:'blind',slow:'blind',loss:{hp:18}},
-   {name:'互換分岐が増殖',time:2,patch:'duplicate',loss:{hp:8,gain:'duplicate'}},
-   {name:'支店の印刷受付が停止',time:2,patch:'manual',loss:{sales:5}}
- ]},
- {hours:8,chain:{source:1,after:3,debt:'key',issue:{name:'翌月分まで締め処理が停止',time:2,patch:'blind',loss:{money:12,gain:'undocumented'}}},issues:[
-   {name:'本番サーバーに入れない',time:2,patch:'key',block:'key',loss:{hp:24}},
-   {name:'締め処理の手順が不明',time:2,patch:'undocumented',slow:'blind',loss:{gain:'undocumented',money:10}},
-   {name:'保守窓口が引き継がれていない',time:2,patch:'key',loss:{money:24}},
-   {name:'月次請求の担当者が不在',time:3,patch:'duplicate',loss:{sales:6}}
- ]},
- {hours:9,chain:{source:2,after:4,debt:'dependency',issue:{name:'旧形式が新しい帳票にも混ざる',time:2,patch:'hardcode',loss:{money:16,gain:'duplicate'}}},issues:[
-   {name:'旧ランタイムが起動しない',time:4,critical:true,block:'legacy',loss:{hp:36}},
-   {name:'移行先で請求額がずれる',time:3,patch:'hardcode',loss:{hp:24,money:34}},
-   {name:'旧形式のデータが残る',time:2,patch:'dependency',loss:{gain:'dependency',money:9}},
-   {name:'支店との連携が切断',time:2,patch:'local',loss:{hp:22,money:26}}
- ]}
+export const crises=[
+ [
+  {requires:['duplicate','hardcode'],problem:event('全店分の仕様差が発覚',1,'今までは一店舗ずつ直してきた。今回は、一度に全部だ。大事な取引先なんだ。',
+   c('店舗差を共通処理にまとめる',-12,23,'refactor',{remove:'duplicate'}),
+   c('例外を追加して納期を守る',-4,33,'patch',{gain:'hardcode',specification:true}),
+   c('改修範囲を絞って再契約',-2,17,'rest')),
+   clear:event('改修範囲がすぐに決まる',1,'設定を変えるだけで済むね。ほかのお客さんには影響しない。',
+   c('全店の改修を受注する',-5,36),c('担当者と確認する',6,21,'rest'),c('次の保守に備える',12,14,'rest'))},
+  {requires:['manual'],problem:event('夜通しの手動納品',0,'全店の端末が朝に動かんと、先方は営業できへん。今夜中や。',
+   c('配布手順を自動化する',-12,22,'refactor',{remove:'manual'}),
+   c('手作業で一斉に配布',-7,38,'patch',{gain:'local',delivery:true}),
+   c('地域ごとに納品を分ける',-2,16,'rest')),
+   clear:event('大型改修、定時に納品',0,'もう配布が終わったんか。ほな、請求書だけ出しとくわ。',
+   c('検収を済ませる',-3,39),c('操作説明も引き受ける',-5,45),c('あとの時間は休む',15,28,'rest'))}
+ ],
+ [
+  {requires:['spaghetti','duplicate'],problem:event('コピーすれば一週間',1,'昔、それで給料を出せた月があった。でも今度は、何を引き継ぐか決めよう。',
+   c('共通部分を切り出して試作',-13,25,'refactor',{remove:'spaghetti'}),
+   c('既存製品ごとコピーする',-4,41,'patch',{gain:'duplicate'}),
+   c('既存契約の保守を優先',4,19,'rest')),
+   clear:event('新製品の範囲を合意',0,'全部のせは後でええ。今ある部品で出せるところからやろか。',
+   c('小さな有償版を出す',-4,37),c('既存顧客の保守を続ける',4,25),c('次の週に余力を残す',11,17,'rest'))},
+  {requires:['untested','duplicate'],problem:event('新旧製品で同じ不具合',2,'片方を直すと、もう片方にも同じ修正がいる。今週どこまで直せる？',
+   c('両製品の検証をそろえる',-11,24,'refactor',{remove:'untested'}),
+   c('新製品だけ直して発売',-4,39,'patch',{gain:'duplicate'}),
+   c('発売を絞って保守を続ける',3,20,'rest')),
+   clear:event('初回出荷、問い合わせなし',1,'元の製品の修正が、新しい製品にも届いてる。これなら回せる。',
+   c('予定どおり出荷する',-4,39),c('利用者に説明する',-2,28),c('来週に備えて退勤する',12,20,'rest'))}
+ ],
+ [
+  {requires:['key'],problem:event('月次処理を知る人が一人',1,'もうすぐ退職する。でも、最後まで僕一人で締めるのは違うよね。一緒にやろう。',
+   c('隣で締め処理を引き継ぐ',-9,16,'refactor',{remove:'key'}),
+   c('当月だけ腐佐田に頼む',4,30,'patch',{gain:'key'}),
+   c('引き継げる顧客だけ残す',0,18,'rest',{gain:'undocumented'})),
+   clear:event('腐佐田の送別会',1,'僕が席にいなくても、みんなで締められる。じゃあ、安心して帰れるね。',
+   c('全員で見送る',13,21,'rest'),c('二人で昔の話をする',9,26,'rest'),c('請求を済ませて乾杯する',5,32,'rest'))},
+  {requires:['legacy'],problem:event('旧基盤のサポート終了',1,'明日からこの環境には頼れない。僕の最後の仕事は、切り替えを見届けることかな。',
+   c('アオバへ切り替える',-15,19,'refactor',{remove:'legacy'}),
+   c('割高な延命契約で稼働させる',-3,22,'contain',{gain:'legacy',future:true}),
+   c('請求サービスの提供を止める',3,25,'rest',{shutdown:true})),
+   clear:event('月初の請求はいつもどおり',2,'切り替えはもう終わっている。印刷の音がして、いつもの朝が来た。',
+   c('請求書を送る',-2,30),c('入金を確認して帰る',7,25,'rest'),c('保守の当番を引き継ぐ',4,27,'rest'))}
+ ]
 ]
-export const chapters=['日常の開発と保守','ふくらむ製品','旧基盤からの脱出']
 function c(label,hp,money,type='maintain',change={}){
  return {label,hp,money,type,...change}
 }
 function event(title,who,text,...choices){const delivery=['全国チェーンの大口案件','新製品の実演','倉庫の夜間バッチ','月末の駆け込み発注'].includes(title)
  const specification=['金曜夕方の仕様変更','一社だけの特別版','帳票の多言語化'].includes(title)
  const production=['本番だけで起きる障害','深夜のアラート','倉庫の夜間バッチ'].includes(title)
- return {title,who,text,choices:choices.map(c=>({...c,delivery,specification,production}))}}
+ return {title,who,text,choices:choices.map(c=>({...c,delivery:c.delivery??delivery,specification:c.specification??specification,production:c.production??production}))}}
 export const pools={
  sales:[
  event('全国チェーンの大口案件',2,'前金で全店分や！ 腐佐田なら週末までに出すぞ。',
