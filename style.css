@@ -26,7 +26,7 @@ canvas{display:block;image-rendering:pixelated}
 #office{width:100%;height:100%;object-fit:contain}
 #belt{min-height:44px;padding:4px 10px;gap:4px;background:#0c162c;border-block:2px solid #354569}
 #belt button{flex-shrink:1;min-width:0}
-#belt .bag{flex:none;font-size:12px;color:#b6cae8;margin-right:3px}
+.belt-label{flex:none;font-size:11px;color:#b6cae8;margin-right:2px}
 #story{gap:10px;min-height:91px;padding:9px 13px;background:#f9eaca;color:#282140;border-bottom:4px solid #c09070}
 #story canvas{flex:none;width:46px;border:2px solid #bb8066;background:#f4c289;border-radius:5px}
 #story h2{font-size:17px;line-height:1.3;margin-bottom:4px}
@@ -117,7 +117,6 @@ button:disabled{opacity:.62;cursor:default}
 .choice .detail{flex:none;font-size:11px;color:var(--sky);border-left:1px solid #4d6085}
 .choice [data-choice]>span{min-width:0}
 .choice small.affected{color:#dfb5ed}
-[data-target] small{display:block}
 .debt-result{font-weight:700;padding:7px;background:#101d34;border-radius:5px}
 @media(prefers-reduced-motion:no-preference){
  .debt-result{animation:reveal .4s ease-out}
@@ -131,7 +130,6 @@ button:disabled{opacity:.62;cursor:default}
 #belt{min-height:48px;gap:3px;padding:2px 7px}
 #belt [data-debt]{position:relative;min-width:40px;min-height:44px}
 .debt-icon{position:relative;display:inline-block;vertical-align:middle;width:32px;height:32px;padding:2px;image-rendering:pixelated;background:#301f3e}
-.stage{position:absolute;right:0;bottom:2px;border-radius:3px;background:#682846;padding:0 3px;color:#ffe1d1;font-size:10px}
 #story{height:87px;min-height:0;overflow:auto;padding:6px 9px}
 #story h2{font-size:15px;margin-bottom:2px}
 #story p{font-size:12px}
@@ -158,9 +156,9 @@ dialog .action{min-height:44px}
 @media(prefers-reduced-motion:reduce){.curse-out{visibility:hidden}}
 
 /* Keep the action row above the fold on small portrait phones. */
-#screen{height:clamp(116px,39vw,178px);aspect-ratio:auto;overflow:hidden}
+#screen{height:clamp(100px,33vw,166px);aspect-ratio:auto;overflow:hidden}
 #office{height:100%;object-fit:cover;object-position:center top}
-#story{height:72px}
+#story{height:62px}
 #choices.work-choices{
  grid-template-columns:repeat(3,minmax(0,1fr));
  grid-auto-rows:auto;
@@ -171,7 +169,7 @@ dialog .action{min-height:44px}
  padding:0;gap:0;min-width:0;border-radius:6px;
 }
 .work-choices .choice [data-choice]{
- display:block;width:100%;min-height:126px;padding:6px;
+ display:block;width:100%;min-height:110px;padding:5px;
 }
 .work-choices .choice [data-choice]>span{display:block}
 .work-choices .choice [data-choice] i{
@@ -199,3 +197,9 @@ dialog[open]{display:flex;overflow:hidden}
 .onboarding .crew-card small{font-size:10px}
 .onboarding .crew-card p{margin:4px 0 0;text-align:left;font-size:11px;line-height:1.4}
 .onboarding .sheet-content>p{font-size:12px;line-height:1.5;margin:7px 0}
+
+@media(max-height:575px){
+ #screen{height:clamp(76px,19dvh,104px)}
+ #story{height:56px}
+ #choices.work-choices{padding:5px;gap:4px}
+}

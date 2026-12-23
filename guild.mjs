@@ -5,7 +5,6 @@ export const length=7
 export const total=length*chapters.length
 export const act=s=>Math.floor(s.turn/length)
 const has=(s,id)=>s.debts.includes(id)
-export const stage=(s,id)=>s.stages[id]||0
 
 export function start(seed=Math.floor(Math.random()*4294967296)){
  let x=seed>>>0
@@ -23,11 +22,9 @@ export function start(seed=Math.floor(Math.random()*4294967296)){
  decks.sales=decks.sales.filter(index=>index!==demonstration)
  const route=chapters.flatMap((_,chapter)=>[...shuffle(['sales','lab','chance']),...shuffle([chapter===1?'trouble':'sales','rest']),'crisis','crisis']
    .map(kind=>({kind,index:chapter===1&&kind==='sales'?demonstration:decks[kind]?.pop()??0,roll:random(),offers:shuffle(Object.keys(debts))})))
- return {seed:seed>>>0,hp:86,cash:88,debts:[...startingDebts],stages:Object.fromEntries(startingDebts.map(id=>[id,1])),rework:false,
+ return {seed:seed>>>0,hp:86,cash:88,debts:[...startingDebts],rework:false,
    meeting:false,pending:'act',side:null,turn:0,route,log:[],end:''}
 }
-
-const smallRepair={label:'負債を指定して段階修正',hp:-6,money:weekly-7,type:'triage',target:true}
 
 export function encounter(s){
  const {kind,index}=s.route[s.turn]
@@ -35,7 +32,7 @@ export function encounter(s){
    const entry=crises[act(s)][s.turn%length-5]
    const causes=entry.requires.filter(id=>has(s,id))
    if(!causes.length)return {...entry.clear,avoided:true}
-   const choices=entry.problem.choices.map(c=>c.remove?{...c,remove:has(s,c.remove)?c.remove:causes[0],complete:true}:c)
+   const choices=entry.problem.choices.map(c=>c.remove?{...c,remove:has(s,c.remove)?c.remove:causes[0]}:c)
    return {...entry.problem,choices,causes}
  }
  if(s.rework&&has(s,'untested'))return {title:'修正後の手戻り',who:1,text:'テストがなかった分、先週の変更をもう一度見ておこう。',choices:[
@@ -44,7 +41,7 @@ export function encounter(s){
    {label:'差分を記録して変更を延期',hp:4,money:16,type:'rest'}
  ]}
  if(kind==='lab')return {title:'社内勉強会',who:1,text:'新しい道具を足す前に、邪魔なものを一つ外そう。',choices:[
-   s.debts.length?smallRepair:{label:'整理した手順を共有する',hp:5,money:weekly,type:'maintain'},
+   {label:'請求処理の回帰テストを書く',hp:-6,money:weekly-7,type:'refactor',remove:'untested'},
    {label:'保守手順を有料で教える',hp:-3,money:24,type:'maintain'},
    {label:'二人で作業記録を残す',hp:8,money:12,type:'rest',remove:'key'}
  ]}
@@ -54,7 +51,7 @@ export function encounter(s){
 function work(s,c){
  const effects=[]
  const apply=(id,reason,hp=0,money=0)=>{
-   if(has(s,id))effects.push({id,reason,hp:hp&&Math.floor(hp*(1+(stage(s,id)-1)/2)),money:money&&Math.floor(money*(1+(stage(s,id)-1)/2))})
+   if(has(s,id))effects.push({id,reason,hp,money})
  }
  if(c.type==='refactor'||c.type==='rework')apply('duplicate','修正箇所が複数にまたがる',-5)
  if(c.delivery&&!['refactor','rest'].includes(c.type))apply('manual','手作業で納品する',-5)
@@ -70,22 +67,17 @@ function work(s,c){
  if(c.type==='rework'){
    if(has(s,'undocumented'))apply('key','仕様書も担当者以外の知識も不足',0,-4)
    if(has(s,'untested'))apply('blind','テスト記録も監視の手がかりも不足',-4)
-   if(stage(s,'untested')>1)apply('untested','検証漏れが重なり、手戻りが長引く',-2)
- }
- if(c.remove){
-   if(c.remove==='spaghetti'&&stage(s,'spaghetti')>1)apply('spaghetti','絡んだ処理が増え、分割に手間がかかる',-3)
-   if(c.remove==='key'&&stage(s,'key')>1)apply('key','引き継ぐ手順が積み上がっている',0,-3)
  }
  const blocked=c.type==='develop'&&has(s,'spaghetti')?'spaghetti':c.type==='maintain'&&has(s,'key')?'key':null
  const rework=has(s,'untested')&&['develop','patch'].includes(c.type)&&c.remove!=='untested'
  if(rework)effects.push({id:'untested',reason:'次の通常週は手戻り対応',hp:0,money:0})
- const cost=c.remove&&has(s,c.remove)?(c.complete?stage(s,c.remove)*3:2):0
+ const cost=c.remove&&has(s,c.remove)?(s.route[s.turn].kind==='crisis'?3:2):0
  const base={hp:c.hp-cost,money:c.money-weekly-(cost?3:0)}
- const reserve=c.future?10+(c.gain?3*stage(s,c.gain):0):0
+ const reserve=c.future?13:0
  const hp=Math.min(100-s.hp,base.hp+effects.reduce((n,e)=>n+e.hp,0))
  const money=base.money-reserve+effects.reduce((n,e)=>n+e.money,0)
  return {...c,base,hp,money,reserve,effects,blocked,rework,
-   gained:c.gain?[c.gain]:[],removed:c.remove&&has(s,c.remove)?[c.remove]:[],
+   gained:c.gain&&!has(s,c.gain)?[c.gain]:[],removed:c.remove&&has(s,c.remove)?[c.remove]:[],
    fatal:s.hp+hp<=0||s.cash+money<=0}
 }
 
@@ -93,43 +85,28 @@ export function options(s){
  if(s.end||s.meeting||s.pending)return []
  const event=encounter(s)
  const choices=event.choices.map(c=>work(s,c))
- if(!event.causes&&!event.avoided&&s.debts.length&&!choices.some(c=>!c.blocked&&!c.fatal&&(c.target||c.removed.length))){
-   const slot=choices.findLastIndex(c=>!c.blocked&&!c.gain)
-   const fallback=choices.findLastIndex(c=>!c.blocked)
-   choices[slot>=0?slot:fallback>=0?fallback:2]=work(s,smallRepair)
- }
  if(!choices.some(c=>!c.blocked&&!c.fatal&&!c.shutdown)){
    const slot=choices.findLastIndex(c=>c.blocked||c.fatal)
-   if(slot>=0)choices[slot]=work(s,{label:'暫定保守の前金でしのぐ',hp:3,money:weekly+3+(s.turn===total-1?10+3*stage(s,'dependency'):0),
+   if(slot>=0)choices[slot]=work(s,{label:'暫定保守の前金でしのぐ',hp:3,money:weekly+3+(s.turn===total-1?13:0),
      type:'rest',gain:'dependency',future:s.turn===total-1})
  }
  return choices
 }
 
 function changeDebts(s,result){
- const changes=[]
- for(const id of result.removed){
-   const before=stage(s,id)
-   const after=result.complete?0:Math.max(0,before-1)
-   if(!after){delete s.stages[id];s.debts=s.debts.filter(debt=>debt!==id)}
-   else s.stages[id]=after
-   if(before!==after)changes.push({id,before,after})
- }
- for(const id of result.gained){
-   const before=stage(s,id),after=before+1
-   if(!before)s.debts.push(id)
-   s.stages[id]=after
-   changes.push({id,before,after})
- }
- result.changes=changes
+ const removed=result.removed.filter(id=>has(s,id))
+ const gained=result.gained.filter(id=>!has(s,id))
+ s.debts=[...s.debts.filter(id=>!removed.includes(id)),...gained]
+ result.removed=removed
+ result.gained=gained
+ result.changes=[...removed.map(id=>({id,before:1,after:0})),...gained.map(id=>({id,before:0,after:1}))]
 }
 
-export function advance(s,index,target){
+export function advance(s,index){
  const choice=options(s)[index]
- if(!choice||choice.blocked||choice.target&&!has(s,target))return
+ if(!choice||choice.blocked)return
  const event=encounter(s)
  const result={...choice,title:event.title,turn:s.turn,side:s.side,avoided:event.avoided}
- if(choice.target)result.removed=[target]
  s.rework=s.route[s.turn].kind==='crisis'?s.rework||result.rework:result.rework
  s.hp=Math.max(0,s.hp+result.hp)
  s.cash=Math.max(0,s.cash+result.money)
@@ -154,7 +131,7 @@ export function stock(s){
  const picks=s.route[s.turn].offers.filter(id=>has(s,id))
  if(act(s)===2&&has(s,'legacy'))picks.splice(0,picks.length,'legacy',...picks.filter(id=>id!=='legacy'))
  return picks.slice(0,3).map(id=>{
-   const price=debts[id].price+9+8*(stage(s,id)-1)
+   const price=debts[id].price+9
    return {id,...debts[id],price,allowed:s.cash>price}
  })
 }
@@ -163,7 +140,7 @@ export function order(s,index){
  if(!s.meeting||s.end)return
  const item=stock(s)[index]
  if(index!==-1&&!item?.allowed)return
- const result=item?{label:item.shop,hp:0,money:-item.price,gained:[],removed:[item.id],complete:true}:
+ const result=item?{label:item.shop,hp:0,money:-item.price,gained:[],removed:[item.id]}:
    {label:'今回は見送り',hp:0,money:0,gained:[],removed:[]}
  s.cash+=result.money
  changeDebts(s,result)
@@ -218,5 +195,5 @@ export function future(s){
    blind:'小さな障害に気づくのは、利用者から連絡が来てからだった。',
    dependency:'暫定保守の費用を来期にも予算化することになった。'
  }
- return s.debts.map(id=>({id,text:texts[id],stage:stage(s,id)}))
+ return s.debts.map(id=>({id,text:texts[id]}))
 }
