@@ -28,24 +28,26 @@ test('21週の予定は保存され、会話の途中には行動できない', 
   assert.equal(held(s).length, 8)
 })
 
-test('重複コードとテスト不在が重なると修正漏れ。テスト不在を2回で除去', () => {
+test('重複コードとテスト不在が重なると修正漏れ。テスト不在を3回で除去', () => {
   const s = ready()
   s.route[0].event = 3
   s.progress = { 1: 0, 3: 0 }
-  assert.equal(estimate(s, 'dev').hp, -20)
+  assert.equal(estimate(s, 'dev').hp, -16)
   work(s, 'fix', 3)
-  assert.equal(s.progress[3], 50)
+  assert.equal(s.progress[3], 34)
   assert.equal(s.week, 1)
   read(s)
   work(s, 'fix', 3)
+  read(s)
+  work(s, 'fix', 3)
   assert.deepEqual(held(s), [1])
-  assert.equal(estimate(s, 'dev').hp, -13)
+  assert.equal(estimate(s, 'dev').hp, -11)
   assert.equal(s.pages[0].face, 1)
 })
 
-test('設備投資は固定費と費用を払って一度で除去。資金不足なら未実行', () => {
+test('投資は固定費と費用を払って一度で除去。資金不足なら未実行', () => {
   const s = ready()
-  s.cash = 32
+  s.cash = 36
   work(s, 'buy', 6)
   assert.equal(s.history.length, 0)
   s.cash++
@@ -67,7 +69,7 @@ test('飛び込み変更は改善後退、未着手なら追加作業、除去�
     assert.equal(s.pages[0].change, before === undefined ? '獲得' : '悪化')
     read(s)
     work(s, 'buy', 1)
-    assert.ok(!(1 in s.progress))
+    assert.equal(1 in s.progress, before === 0)
     assert.ok(!s.extra[1])
   }
 })
@@ -87,7 +89,7 @@ test('コピーの提案を受けた場合だけ前金と負債が入る', () =>
 
 test('危機当週の改善も有効。次章の会話後に行動できる', () => {
   const s = ready(7)
-  s.progress = { 0: 68 }
+  s.progress = { 0: 71 }
   work(s, 'fix', 0)
   read(s)
   assert.equal(s.week, 8)
@@ -100,7 +102,7 @@ test('旧基盤だけが残る場合は延長費だけが発生。後日談も�
   s.progress = { 7: 0 }
   work(s, 'rest')
   read(s)
-  assert.equal(s.cash, 43)
+  assert.equal(s.cash, 35)
   assert.equal(s.hp, 100)
   assert.match(JSON.stringify(s.pages), /延長契約/)
   assert.doesNotMatch(JSON.stringify(s.pages), /元社員/)
@@ -129,19 +131,17 @@ test('退職・倒産で打ち切り。危機中に倒産しても次の被害�
   assert.equal(last.pages[0].title, '最後の給与明細')
 })
 
-test('8種の基準工数と3組の短縮。途中の週数と見積もりが一致する', () => {
-  const weeks = [3, 2, 3, 2, 1, 2, 2, 4]
-  assert.equal(estimate(ready(), 'fix').hp, -8)
-  for (const [id, n] of weeks.entries()) {
+test('8種の基本工数と改善・投資の上限。進捗の低下や短縮がない状態で比較', () => {
+  for (const [id, weeks] of [3, 3, 4, 3, 2, 2, 2, 5].entries()) {
     const s = ready()
-    for (let i = 0; i < n; i++) {
-      s.route[i].event = 3
-      assert.equal(effort(s, id).remaining, n - i)
-      work(s, 'fix', id)
-      read(s)
-    }
-    assert.ok(!(id in s.progress))
+    const e = effort(s, id)
+    assert.equal(Math.ceil(100 / e.base), weeks)
+    const p = estimate(s, 'buy', id)
+    assert.equal(p.done, weeks <= 3)
+    assert.equal(p.step, Math.min(100, 3 * e.base))
   }
+})
+test('3組の改善シナジーは進捗または費用に加算。改善の加速は一度だけ', () => {
   for (const [first, id] of [
     [3, 1],
     [6, 2],
@@ -152,35 +152,43 @@ test('8種の基準工数と3組の短縮。途中の週数と見積もりが一
     work(s, 'buy', first)
     assert.match(s.pages[0].unlock, /＋100%/)
     read(s)
-    for (let i = weeks[id] - 1; i > 0; i--) {
-      assert.equal(effort(s, id).remaining, i)
-      assert.equal(
-        estimate(s, 'buy', id).cash,
-        -10 - (i === weeks[id] - 1 ? Math.round(weeks[id] * 11 * 0.75) : i * 11),
-      )
-      work(s, 'fix', id)
-      read(s)
-    }
-    assert.ok(!(id in s.progress))
-  }
-})
-
-test('作業途中にコードを整理しても移行は1週だけ短縮', () => {
-  const s = ready()
-  s.route.forEach((r) => (r.event = 3))
-  for (const [action, id] of [
-    ['fix', 7],
-    ['buy', 0],
-    ['fix', 7],
-  ]) {
-    work(s, action, id)
+    assert.equal(estimate(s, 'buy', id).metrics.cost.rate, -5)
+    const bonus = estimate(s, 'fix', id).metrics.advance.rate
+    work(s, 'fix', id)
     read(s)
+    assert.equal(estimate(s, 'fix', id).metrics.advance.rate, bonus - 100)
   }
-  assert.equal(s.progress[7], 75)
-  assert.equal(effort(s, 7).remaining, 1)
+})
+test('改善・投資の後に空の台詞を挟まない。旧版の数値フィールドも会話にしない', () => {
+  for (const action of ['fix', 'buy']) {
+    const s = ready()
+    s.route[0].event = 3
+    work(s, action, 0)
+    assert.equal(s.pages[0].after, undefined)
+    s.pages[0].after = 100
+    next(s)
+    assert.equal(s.pages[0].line, encounter(s).line)
+    next(s)
+    assert.equal(s.pages[0].line, encounter(s).thought)
+  }
+})
+test('4行動に負債が直接作用する。計算の上下限を含めて確認', () => {
+  const s = ready()
+  s.hp = 40
+  assert.ok(s.route.every((r) => !('job' in r)))
+  assert.equal(estimate(s, 'dev').metrics.damage.rate, 205)
+  assert.equal(estimate(s, 'dev').metrics.sales.rate, -20)
+  assert.equal(estimate(s, 'rest').hp, 25)
+  assert.equal(estimate(s, 'fix', 4).metrics.advance.rate, -30)
+  assert.equal(estimate(s, 'fix', 4).hp, -10)
+  assert.equal(estimate(s, 'buy', 4).metrics.cost.rate, 20)
+  s.progress = { 4: 0 }
+  assert.equal(estimate(s, 'rest').hp, 36)
+  assert.equal(estimate(s, 'fix', 4).step, 50)
+  assert.equal(estimate(s, 'buy', 4).metrics.cost.rate, 0)
 })
 
-test('再取得と悪化を区別し、同じ締め処理で比較', () => {
+test('再取得と悪化を区別し、同じ開発条件で比較', () => {
   const s = ready()
   s.route[0].event = 0
   work(s, 'buy', 1)
@@ -188,12 +196,13 @@ test('再取得と悪化を区別し、同じ締め処理で比較', () => {
   s.route[1].event = 1
   work(s, 'dev')
   read(s)
+  s.cash = 100
   work(s, 'buy', 6)
   const r = recap(s)
   assert.deepEqual([r.removed, r.acquired, r.deliveries], [2, 1, 1])
-  assert.equal(r.before.sales, 26)
-  assert.equal(r.after.sales, 33)
-  assert.equal(r.before.damage - r.after.damage, 2)
+  assert.equal(r.before.sales, 35)
+  assert.equal(r.after.sales, 35)
+  assert.equal(r.before.damage - r.after.damage, 1)
   assert.equal(s.extra[4], 1)
 })
 
@@ -234,7 +243,7 @@ test('週の開始前に予定が決まり、保存再開で変化せず、週�
   s.route[1].notices = []
   assert.deepEqual(thisWeek(JSON.parse(JSON.stringify(s))), thisWeek(s))
   work(s, 'dev')
-  assert.equal(s.pages[0].metrics.damage.parts.at(0).rate, 40)
+  assert.equal(s.pages[0].metrics.damage.parts.at(0).rate, 50)
   read(s)
   assert.deepEqual(thisWeek(s), [])
   assert.ok(!estimate(s, 'dev').metrics.sales.parts.some((x) => x.source === '今週'))
@@ -253,18 +262,18 @@ test('4行動の見積もりどおりにHP、残金、進捗が変わる', () =>
     s.route[0].notices = notices
     const p = estimate(s, action, id)
     if (action === 'fix') {
-      assert.equal(p.metrics.advance.rate, 200)
-      assert.equal(p.after, 75)
-      assert.equal(p.hp, -12)
+      assert.equal(p.metrics.advance.rate, 185)
+      assert.equal(p.progressAfter, 57)
+      assert.equal(p.hp, -14)
     }
-    if (action === 'buy') assert.equal(p.cash, -30)
-    if (action === 'rest') assert.equal(p.hp, 20)
+    if (action === 'buy') assert.equal(p.cash, -28)
+    if (action === 'rest') assert.equal(p.hp, 13)
     work(s, action, id)
     assert.equal(s.hp, 60 + p.hp)
     assert.equal(s.cash, 95 + p.cash)
     assert.deepEqual(s.pages[0].metrics, p.metrics)
-    if (action === 'fix') assert.equal(s.progress[id], p.after)
-    if (action === 'buy') assert.ok(!(id in s.progress))
+    if (action === 'fix') assert.equal(s.progress[id], p.progressAfter)
+    if (action === 'buy') assert.equal(s.progress[id], 60)
   }
 })
 
@@ -274,24 +283,24 @@ test('横槍で残った追加作業を翌週に片付け、余りを本作業�
   s.route[0].notices = ['meeting']
   s.route[0].event = 3
   work(s, 'fix', 5)
-  assert.equal(s.extra[5], 0.5)
+  assert.equal(s.extra[5], 0.64)
   read(s)
   work(s, 'fix', 5)
   assert.equal(s.extra[5], 0)
-  assert.equal(s.progress[5], 25)
+  assert.equal(s.progress[5], 3)
 })
 
 test('複合危機も資金と体力で突破可能。余力がなければ連鎖で倒産', () => {
-  for (const cash of [100, 101, 150]) {
+  for (const cash of [118, 119, 150]) {
     const s = ready(21)
     s.cash = cash
     s.progress = { 2: 0, 7: 0 }
     assert.deepEqual(cascade(s).hits, [7, 2])
     work(s, 'rest')
     read(s)
-    assert.equal(s.cash, cash - 100)
-    assert.equal(s.hp, 50)
-    assert.equal(recap(s).title, cash === 100 ? '技術的負債の犠牲者' : '資金でつないだ明日')
+    assert.equal(s.cash, cash - 118)
+    assert.equal(s.hp, 38)
+    assert.equal(recap(s).title, cash === 118 ? '技術的負債の犠牲者' : '資金でつないだ明日')
   }
   const s = ready(21)
   s.progress = { 2: 0 }
@@ -310,6 +319,6 @@ test('身を削って生き延びた結末。週の売上特典は入社時比�
   work(s, 'dev')
   read(s)
   assert.equal(recap(s).title, '第二の腐佐田')
-  assert.equal(recap(s).after.sales, 33)
+  assert.equal(recap(s).after.sales, 35)
   assert.match(JSON.stringify(s.pages), /飯田さんしか/)
 })

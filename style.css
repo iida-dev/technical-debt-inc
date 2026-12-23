@@ -563,3 +563,27 @@ dialog.repair {
     font-size: 12px;
   }
 }
+main footer:not(.reading) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+main footer:not(.reading) button {
+  padding: 1px;
+  line-height: 1.1;
+  font-size: 15px;
+}
+.stat {
+  display: block;
+  font-size: clamp(11px, 3.2vw, 13px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.22;
+  letter-spacing: -0.03em;
+}
+@media (max-height: 580px), (max-width: 350px) {
+  main footer:not(.reading) button {
+    font-size: 13px;
+  }
+  .stat {
+    font-size: 11px;
+    line-height: 1.14;
+  }
+}
