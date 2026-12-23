@@ -3,15 +3,15 @@ import { debts } from './content.mjs'
 // 同じ週に二つまで。空の週を含む7枚を章ごとにシャッフルする。
 export const notices = {
   order: ['大口の追加発注', 'dev', 'sales', 50],
-  rush: ['金田の即納宣言', 'dev', 'damage', 40],
+  rush: ['金田の即納宣言', 'dev', 'damage', 50],
   pair: ['腐佐田と二人三脚', 'fix', 'advance', 100],
-  meeting: ['金田の長い朝礼', 'fix', 'advance', -50],
+  meeting: ['金田の長い朝礼', 'fix', 'advance', -35],
   night: ['深夜の保守枠', 'fix', 'damage', 50],
   tea: ['腐佐田の差し入れ', 'fix', 'damage', -50],
-  sale: ['決算セール', 'buy', 'cost', -30],
+  sale: ['決算セール', 'buy', 'cost', -40],
   yen: ['円安で機材高騰', 'buy', 'cost', 30],
-  break: ['待望の三連休', 'rest', 'heal', 50],
-  phone: ['休日の顧客電話', 'rest', 'heal', -50],
+  break: ['待望の三連休', 'rest', 'heal', 60],
+  phone: ['休日の顧客電話', 'rest', 'heal', -35],
 }
 export function calendar(shuffle) {
   const good = shuffle(['order', 'pair', 'sale', 'break', 'tea'])
@@ -39,14 +39,15 @@ export function effort(s, id) {
   const { weeks, fasterWith } = debts[id]
   const base = Math.ceil(100 / weeks)
   const extra = s.extra[id] || 0
-  const left = 100 - s.progress[id] + extra * base
+  const left = 100 - s.progress[id] + Math.round(extra * base)
   const normal = Math.ceil(left / base)
   const canSave = fasterWith != null && !s.credited?.[id] && normal > 1
   const faster = canSave && !(fasterWith in s.progress)
-  return { base, left, extra, canSave, faster, remaining: normal - Number(faster), price: normal * 11 }
+  const units = Math.min(normal, 3)
+  return { base, left, canSave, faster, capacity: units * base, price: units * 11 }
 }
 
-export function estimate(s, action, id, job = s.route[s.week - 1].job, week = thisWeek(s)) {
+export function estimate(s, action, id, week = thisWeek(s)) {
   const hits = new Set()
   const metrics = {}
   const parts = {}
@@ -70,26 +71,32 @@ export function estimate(s, action, id, job = s.route[s.week - 1].job, week = th
     cash = -weekly,
     step = 0,
     done = false,
-    after,
+    progressAfter,
     extraAfter
   if (action === 'dev') {
-    debt(0, 'damage', 25)
-    debt(0, 'damage', 25, 6)
+    debt(0, 'damage', 20)
+    debt(0, 'damage', 20, 6)
     debt(1, 'damage', 20)
-    debt(1, 'damage', 35, 3)
-    debt(3, 'damage', 30)
-    debt(5, 'damage', 25)
-    debt(5, 'damage', 25, 7)
-    debt(6, 'sales', -15)
-    if (job === 0) debt(2, 'sales', -25)
-    if (job === 1) debt(4, 'damage', 60)
-    if (job === 2) debt(7, 'damage', 60)
-    hp = -metric('damage', 11)
+    debt(1, 'damage', 30, 3)
+    debt(2, 'sales', -20)
+    debt(3, 'damage', 25)
+    debt(4, 'damage', 25)
+    debt(5, 'damage', 20)
+    debt(5, 'damage', 20, 7)
+    debt(7, 'damage', 25)
+    hp = -metric('damage', 9)
     cash += metric('sales', 44)
   } else if (action === 'rest') {
-    hp = metric('heal', 40, 100 - s.hp)
+    debt(2, 'heal', -15)
+    debt(5, 'heal', -15)
+    hp = metric('heal', 36, 100 - s.hp)
   } else if (action === 'fix' || action === 'buy') {
-    if (action === 'fix') hp = -metric('damage', 8)
+    if (action === 'fix') {
+      debt(3, 'damage', 25)
+      debt(0, 'advance', -15)
+      debt(6, 'advance', -15)
+      hp = -metric('damage', 8)
+    } else debt(7, 'cost', 20)
     if (id != null) {
       const e = effort(s, id)
       if (e.faster)
@@ -101,15 +108,15 @@ export function estimate(s, action, id, job = s.route[s.week - 1].job, week = th
         )
       if (action === 'buy') {
         cash -= metric('cost', e.price)
-        step = e.left
+        step = Math.min(e.capacity, e.left)
       } else step = metric('advance', e.base, e.left)
       // 追加作業を先に片づけ、余った進捗は本作業へ回す。
       const rest = e.left - step
       extraAfter = Math.max(0, rest - 100) / e.base
-      after = Math.max(0, 100 - rest)
+      progressAfter = Math.max(0, 100 - rest)
       done = rest === 0
     }
   } else throw Error('unknown action')
-  return { hp, cash, hits: [...hits], metrics, step, done, after, extraAfter }
+  return { hp, cash, hits: [...hits], metrics, step, done, progressAfter, extraAfter }
 }
 export const weekly = 10

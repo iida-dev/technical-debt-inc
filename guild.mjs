@@ -1,12 +1,11 @@
 import { calendar, effort, estimate, weekly } from './modifiers.mjs'
 export { effort, estimate, weekly }
-import { acts, debts, events, jobs } from './content.mjs'
+import { acts, debts, events } from './content.mjs'
 
 export const chapter = (s) => acts[Math.floor((s.week - 1) / 7)]
 export const due = (s) => Math.ceil(s.week / 7) * 7
 export const alive = (s) => s.hp > 0 && s.cash > 0
 export const held = (s) => debts.map((_, i) => i).filter((i) => i in s.progress)
-export const project = (s) => s.route[s.week - 1].job
 export const encounter = (s) => events[s.route[s.week - 1].event]
 
 function intro(s) {
@@ -26,11 +25,10 @@ export function start(random = Math.random) {
   const ordinary = shuffle(events.keys()).filter((id) => events[id].gain == null && id !== 8)
   const route = acts.flatMap((_, a) => {
     const deck = ordinary.splice(0, [5, 4, 6][a])
-    const order = shuffle([...jobs.keys(), ...jobs.keys(), a])
     if (a === 1) deck.unshift(8)
     if (a < 2) deck.splice(1 + Math.floor(random() * 2), 0, a)
     const schedule = calendar(shuffle)
-    return order.map((job, i) => ({ job, notices: schedule[i], event: i === 6 ? null : deck[i] }))
+    return schedule.map((notices, i) => ({ notices, event: i === 6 ? null : deck[i] }))
   })
   const s = {
     week: 1,
@@ -89,40 +87,39 @@ export function work(s, action, id) {
       result.line = d.joy
       result.change = '除去'
     } else {
-      if (effort(s, id).faster) (s.credited ??= {})[id] = true
-      const hadExtra = s.extra[id]
-      s.progress[id] = p.after
+      if (action === 'fix' && effort(s, id).faster) (s.credited ??= {})[id] = true
+      s.progress[id] = p.progressAfter
       s.extra[id] = p.extraAfter
-      result.line = hadExtra
-        ? p.extraAfter
-          ? '追加作業を進めた。残りは' + p.extraAfter + '回分。'
-          : '追加作業が片づいた！ ようやく本題に戻れる。'
-        : d.work + '。ここまで動いた！ 通常ならあと' + effort(s, id).remaining + '週だ。'
+      result.line = p.extraAfter
+        ? '追加作業を進めた。あと' + Math.round(p.extraAfter * effort(s, id).base) + '%分だ。'
+        : action === 'buy'
+          ? '機材が届いた！ ' + d.work + '。残りは僕の手でも進められそうだ。'
+          : d.work + '。ここまで動いた！ 続きは明日の僕に任せよう。'
     }
-    result.title = action === 'fix' ? 'リファクタリング' : '設備投資'
+    result.title = action === 'fix' ? '改善' : '投資'
   } else if (action === 'rest') {
+    result.title = '休憩'
     result.face = 1
     result.line = [
       '昼まで寝て、起きて、また寝た。夢の中の僕まで定時退社だ。',
       '川沿いを歩いた。頭の中で回り続けていたループが、ようやく止まった。',
     ][s.week % 2]
   } else {
-    result.title = jobs[project(s)] + 'を納品'
-    result.face = p.hp <= -30 ? 4 : p.hp < -15 ? 3 : 1
-    result.line =
-      p.hits.length === 0
-        ? 'もう納品できた。昔なら今ごろ、どこを直すか探してたのに。'
-        : [
-            s.progress[2] != null
-              ? '腐佐田さんの会議が終わるまで、僕の締め処理も止まった。'
-              : '手順どおり、僕だけで締められた。',
-            s.progress[4] != null
-              ? '「８」を検索したら八千件。どれが税率なんだ……。'
-              : '設定を書き換えて仕様変更は完了。',
-            s.progress[7] != null
-              ? '古い環境でしか動かない。倉庫から変換ケーブルを掘り出した。'
-              : '新環境のまま移せた。倉庫に走らなくていい。',
-          ][project(s)]
+    result.title = '開発'
+    result.face = p.hp <= -26 ? 4 : p.hp < -15 ? 3 : 1
+    const thoughts = [
+      '印刷を直したら税額が変わった。絡まった糸の先が見えない。',
+      '同じ修正を何度書いただろう。もう手が覚えている。',
+      '腐佐田さんの会議が終わるまで、僕の仕事も止まった。',
+      '画面と紙を交互に見すぎて、まぶたの裏まで請求書だ。',
+      '「８」を検索したら八千件。どれが税率なんだ……。',
+      '一店ずつ配っていたら、外はもう真っ暗だ。',
+      '仕様を聞ける人を探して、僕は社内を三周した。',
+      '古い環境でしか動かない。倉庫から変換ケーブルを掘り出した。',
+    ]
+    result.line = p.hits.length
+      ? thoughts[p.hits[s.history.length % p.hits.length]]
+      : 'もう完成だ。昔なら今ごろ、どこを直すか探してたのに。'
   }
   s.history.push({ action, id, removed: result.change === '除去' })
   s.pages.push(result)
@@ -139,7 +136,7 @@ export function cascade(s) {
     .filter((id) => id in s.progress)
   if (hits.length < 2) return null
   const final = due(s) === 21
-  const loss = final ? 30 : 15 * (hits.length - 1)
+  const loss = final ? 36 : 18 * (hits.length - 1)
   return {
     title: '連鎖障害 ・ 緊急対応',
     who: '心',
@@ -275,7 +272,7 @@ export function next(s, accept = false) {
   if (!s.pages.length || (s.ended && s.pages.length === 1)) return
   const page = s.pages.shift()
   if (!s.ended && !alive(s)) return end(s)
-  if (page.after) {
+  if (page.after === true) {
     const deal = page.deal != null
     s.pages.unshift({
       who: '心',
@@ -310,11 +307,10 @@ export function recap(s) {
   else if (own >= 3 && own === removed) title = '孤独なリファクタラー'
   else if (deliveries >= 8 && deliveries > removed && s.cash >= 100) title = '現金至上主義者'
   else if (2 in s.progress && 7 in s.progress) title = '黒魔術の継承者'
-  else if (removed - own >= 4) title = '設備投資の達人'
-  // 締め処理を同じ条件で再見積もり。週の固定費を除き、案件単体の売上を表示。
-  const job = 0
+  else if (removed - own >= 4) title = '投資の達人'
+  // 週間イベントと固定費を除いて開発を比較する。
   function quote(progress) {
-    const { hp, cash } = estimate({ ...s, progress }, 'dev', null, job, [])
+    const { hp, cash } = estimate({ ...s, progress }, 'dev', null, [])
     return { damage: -hp, sales: cash + weekly }
   }
   return {
@@ -325,7 +321,6 @@ export function recap(s) {
     avoided,
     deliveries,
     left,
-    job: jobs[job],
     before: quote(Object.fromEntries(debts.map((_, id) => [id, 0]))),
     after: quote(s.progress),
   }

@@ -1,5 +1,5 @@
 import { thisWeek } from './modifiers.mjs'
-import { acts, debts, jobs, events } from './content.mjs'
+import { acts, debts, events } from './content.mjs'
 import {
   start,
   cascade,
@@ -9,7 +9,6 @@ import {
   next,
   held,
   chapter,
-  project,
   estimate,
   weekly,
   due,
@@ -24,6 +23,9 @@ try {
   s = JSON.parse(localStorage.getItem(key))
 } catch {}
 s ??= start()
+// 旧版が進捗値を会話の印と誤認して保存した、台詞のないページだけを送る。
+if (s.pages[0]?.who === '心' && s.pages[0].line == null && !s.ended) next(s)
+
 if (!s.route[0].notices) {
   const fresh = start()
   s.route.forEach((r, i) => (r.notices = fresh.route[i].notices))
@@ -39,17 +41,15 @@ const delta = (n, label) =>
 const numbers = (p) => delta(p.hp, 'HP') + delta(p.cash, '')
 const portrait = (row, col, cls = '') =>
   `<div class="actor ${cls}" style="background-position:${col * 25}% ${row * 50}%"></div>`
-const progress = (id) => `${s.progress[id]}%${s.extra[id] ? ' ・ 追加作業' + s.extra[id] + '回' : ''}`
+const extraPercent = (id, n) => Math.round(n * effort(s, id).base) + '%分'
+const progress = (id) =>
+  `${s.progress[id]}%${s.extra[id] ? ' ・ 追加作業' + extraPercent(id, s.extra[id]) : ''}`
 const gain = (id) =>
   debts[id].name +
   ' ' +
   (!(id in s.progress) ? '獲得' : s.progress[id] ? '改善が0%に戻る' : '追加作業＋1回')
 const button = (action, title, hint = '') =>
   `<button data-action="${action}">${title}${hint ? '<small>' + hint + '</small>' : ''}</button>`
-
-function currentLabel() {
-  return s.pages.length ? 'ひとふで開発室' : '今週の依頼　' + jobs[project(s)]
-}
 
 function drawScene(p, open) {
   const who = p.who
@@ -61,7 +61,9 @@ function drawScene(p, open) {
     (other ? portrait(other, p.face) : open ? portrait(1, 1, 'back') + portrait(2, 0, 'back') : '')
   const light = debts.reduce((sum, _, id) => sum + (s.progress[id] ?? 100), 0) / debts.length
   $('#day').style.setProperty('--dawn', light * 1.36 - 18 + '%')
-  $('#caption').textContent = open ? '技術的負債株式会社' : p.title || currentLabel()
+  $('#caption').textContent = open
+    ? '技術的負債株式会社'
+    : p.title || (s.pages.length ? 'ひとふで開発室' : '今週の固定費 ' + weekly + '万')
   $('#scene').className = p.climax ? 'crisis' : p.change === '除去' ? 'clear' : ''
   const id = p.gain ?? p.id
   if (p.change)
@@ -127,11 +129,7 @@ function render() {
   const footer = $('footer')
   footer.className = current ? 'reading' : ''
   if (!current) {
-    footer.innerHTML =
-      button('dev', '開発', numbers(estimate(s, 'dev'))) +
-      button('fix', 'リファクタリング', numbers(estimate(s, 'fix'))) +
-      button('rest', '休息', numbers(estimate(s, 'rest')) || 'HP満タン') +
-      button('buy', '設備投資', '費用を確認')
+    footer.innerHTML = ['dev', 'rest', 'fix', 'buy'].map((action) => actionButton(action, left)).join('')
   } else if (s.ended && s.pages.length === 1) footer.innerHTML = button('recap', '僕の仕事を振り返る　›')
   else if (p.deal != null)
     footer.innerHTML = button('offer', '条件を見る', '前金＋24万') + button('next', '断る')
@@ -165,11 +163,11 @@ function info(id) {
     '<p>改善策　' +
     d.work +
     '</p>' +
-    '<p>通常ならあと' +
-    effort(s, id).remaining +
-    '週 ／ 設備投資なら1週（固定費込み' +
+    '<p>今週の改善＋' +
+    estimate(s, 'fix', id).step +
+    '% ／ 投資' +
     -estimate(s, 'buy', id).cash +
-    '万円）</p>' +
+    '万円（固定費込み）</p>' +
     synergy(id) +
     acts
       .flatMap((a, i) =>
@@ -188,7 +186,9 @@ function forecast() {
     .filter(
       ([week, e]) =>
         e?.gain != null &&
-        (week > s.week || !s.history[s.week - 1] || s.pages.some((p) => p.after && p.change == null)),
+        (week > s.week ||
+          !s.history[s.week - 1] ||
+          s.pages.some((p) => p.after === true && p.change == null)),
     )
   show(
     '第' + due(s) + '週　' + chapter(s).goal,
@@ -215,43 +215,72 @@ function forecast() {
         .join(''),
   )
 }
-function synergy(id, compact = false) {
+function synergy(id) {
   const { canSave, faster } = effort(s, id)
   if (canSave) {
     const name = debts[debts[id].fasterWith].name
-    if (compact) return faster ? '<span class="good">進捗＋100%</span>' : name + '除去で＋100%'
     return faster
-      ? '<span class="good">' + name + '除去済み ・ 次の進捗＋100%</span>'
-      : name + 'を先に直すと次の進捗＋100%'
+      ? '<span class="good">' + name + '除去済み ・ 改善＋100%／投資−25%</span>'
+      : name + 'を先に直すと改善＋100%／投資−25%'
   }
   const target = debts.findIndex((d) => d.fasterWith === id)
   return target in s.progress && effort(s, target).canSave
-    ? (compact ? '' : '除去で') + debts[target].name + 'の進捗＋100%'
+    ? '除去で' + debts[target].name + 'の進捗＋100%'
     : ''
 }
 
+function actionButton(action, ids) {
+  const targeted = action === 'fix' || action === 'buy'
+  if (targeted && !ids.length) return button(action, actionName[action], '負債なし')
+  const quotes = targeted ? ids.map((id) => estimate(s, action, id)) : [estimate(s, action)]
+  const range = (values) => {
+    const lo = Math.min(...values),
+      hi = Math.max(...values)
+    return lo === hi ? lo : lo + '〜' + hi
+  }
+  const lines = Object.keys(quotes[0].metrics).map((key) => {
+    const metrics = quotes.map((p) => p.metrics[key])
+    const rates = metrics.map((m) => m.rate)
+    const lo = Math.min(...rates),
+      hi = Math.max(...rates)
+    const rate = percentage(key, lo) + (lo === hi ? '' : '〜' + percentage(key, hi))
+    const value = range(metrics.map((m) => m.value))
+    const unit = { sales: '万', cost: '万', advance: '%' }[key] || ''
+    return (
+      '<span class="stat">' +
+      (key === 'damage' ? 'HP−' : labels[key]) +
+      value +
+      unit +
+      ' ' +
+      rate +
+      '</span>'
+    )
+  })
+  if (action === 'buy') lines.push('<span class="stat">最大3週分</span>')
+  if (action === 'rest')
+    lines.push('<span class="stat">HP ' + s.hp + ' → ' + (s.hp + quotes[0].hp) + '</span>')
+  return button(action, actionName[action], lines.join(''))
+}
 function targetButton(action, id) {
   const p = estimate(s, action, id)
-  const label =
-    action === 'fix'
-      ? p.done
-        ? '除去'
-        : s.extra[id]
-          ? '改善後' + p.after + '%'
-          : '＋' + p.step + '%'
-      : -p.cash + '万'
-  const hint = action === 'fix' ? synergy(id, true) : '通常の自力なら' + effort(s, id).remaining + '週'
-  const extra = s.extra[id] ? '追加' + s.extra[id] : ''
+  const key = action === 'fix' ? 'advance' : 'cost'
+  const m = p.metrics[key]
+  const value = action === 'fix' ? '進捗＋' + p.step + '%' : '費用' + m.value + '万'
+  const target = debts.findIndex((d) => d.fasterWith === id)
+  const unlock = target in s.progress && effort(s, target).canSave
+  const next = p.done
+    ? unlock
+      ? '除去 → ' + debts[target].name + '短縮'
+      : '負債除去'
+    : p.extraAfter
+      ? '追加作業 残り' + extraPercent(id, p.extraAfter)
+      : '改善後 ' + p.progressAfter + '%'
   return button(
     action + '-' + id,
     icon(id) + debts[id].name,
-    (extra || s.progress[id] + '%') +
-      ' ／ ' +
-      label +
-      (hint ? '<span class="hint">' + hint + '</span>' : ''),
+    value + ' ' + percentage(key, m.rate) + '<span class="hint">' + next + '</span>',
   )
 }
-
 function showRecap() {
   const r = recap(s)
   const quote = (q) => q.damage + 'ダメージ ・ 売上' + q.sales + '万'
@@ -276,7 +305,7 @@ function showRecap() {
  <blockquote>${words}</blockquote>
  <p>僕が納品したのは<strong>${r.deliveries}件</strong>。負債を<strong>${r.removed}件</strong>取り除き、新たに<strong>${r.acquired}件</strong>抱えた。</p>
  <p>未然に防いだ重大障害　<strong>${r.avoided}件</strong>${s.partial ? '<small>旧セーブのため更新後の回避分のみ</small>' : ''}</p>
- <h3>同じ「${r.job}」を、もう一度</h3>
+ <h3>開発の変化 ・ 週間イベントなし</h3>
  <div>入社時　${quote(r.before)}</div>
  <strong>最終日　${quote(r.after)}</strong>
  <h3>残存負債と追加作業</h3>
@@ -286,7 +315,7 @@ function showRecap() {
   page.scrollTop = 0
 }
 
-const actionName = { dev: '開発', fix: '改善', buy: '投資', rest: '休息' }
+const actionName = { dev: '開発', fix: '改善', buy: '投資', rest: '休憩' }
 const labels = { damage: 'ダメージ', sales: '売上', advance: '進捗', cost: '費用', heal: '回復' }
 function percentage(key, rate) {
   const good = ['damage', 'cost'].includes(key) ? rate < 0 : rate > 0
@@ -384,10 +413,10 @@ function crisisPreview(p, id) {
 function plan(action, id) {
   if (['fix', 'buy'].includes(action) && id == null) {
     show(
-      action === 'fix' ? '自分で直す' : '金田社長に設備を申請',
+      actionName[action] + 'の対象を選ぶ',
       (action === 'fix'
         ? numbers(estimate(s, 'fix')) + '　今週の進捗を表示'
-        : '追加作業も1週で除去 ・ 固定費込み') +
+        : '基本工数で最大3週分 ・ 固定費は別') +
         '<div class="targets">' +
         (held(s)
           .map((i) => targetButton(action, i))
@@ -404,7 +433,10 @@ function plan(action, id) {
   if (p.step) {
     const result = p.done
       ? '改善100% ・ 負債除去'
-      : '改善後 ' + p.after + '%' + (s.extra[id] ? ' ／ 追加作業 残り' + p.extraAfter + '回分' : '')
+      : '改善後 ' +
+        p.progressAfter +
+        '%' +
+        (s.extra[id] ? ' ／ 追加作業 残り' + extraPercent(id, p.extraAfter) : '')
     change =
       icon(id) +
       '<h3>' +
@@ -417,10 +449,12 @@ function plan(action, id) {
       debts[id].effect +
       '</p><strong class="good">' +
       result +
-      '</strong>'
+      '</strong><small>' +
+      synergy(id) +
+      '</small>'
   }
   show(
-    { dev: jobs[project(s)], rest: '休息', fix: 'リファクタリング', buy: '設備投資' }[action],
+    actionName[action],
     change +
       breakdown(p) +
       '<p>今週の結果　' +
@@ -436,7 +470,7 @@ function plan(action, id) {
           '</p>'
         : '') +
       (risky ? '' : crisisPreview(p, id)) +
-      (blocked ? '' : button('do-' + action + '-' + id, 'この行動で進む')),
+      (blocked ? '' : button('do-' + action + (id == null ? '' : '-' + id), 'この行動で進む')),
     'repair',
   )
 }
@@ -450,7 +484,7 @@ document.addEventListener('click', (event) => {
       '技術的負債株式会社',
       '請求ソフト「ひとふで」を育てる21週間。毎週の固定費は' +
         weekly +
-        '万円。HPが尽きれば退職、残金が尽きれば倒産です。<p>開発で売上44万円。通常の自力なら1〜4週。設備投資は基本工数1週につき11万円で追加作業まで一括除去。今週の補正は行動の確定前に内訳を確認できます。負債をタップして効果を確認できます。</p><p>上の予告を押して、危機までに直すものを決めましょう。</p>' +
+        '万円。HPが尽きれば退職、残金が尽きれば倒産です。<p>開発で売上44万円。改善は基本2〜5週。投資は基本工数1週につき11万円で最大3週分。行動ボタンの売上と費用は固定費を含みません。幅のある数値は対象によって変わります。今週の補正は行動の確定前に内訳を確認できます。負債をタップして効果を確認できます。</p><p>上の予告を押して、危機までに直すものを決めましょう。</p>' +
         button('reset', '最初からやり直す'),
     )
   const [cmd, arg, index] = el.dataset.action.split('-')
@@ -465,7 +499,7 @@ document.addEventListener('click', (event) => {
     )
   }
   if (['dev', 'rest', 'fix', 'buy'].includes(cmd)) return plan(cmd, id)
-  if (cmd === 'do') work(s, arg, Number(index))
+  if (cmd === 'do') work(s, arg, index == null ? null : Number(index))
   else if (cmd === 'recap') s.report = true
   else if (cmd === 'restart') s = start()
   else next(s, cmd === 'accept')
