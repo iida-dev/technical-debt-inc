@@ -1,5 +1,18 @@
 import { acts, debts, jobs, events } from './content.mjs'
-import { start, work, next, held, chapter, project, estimate, weekly, due, encounter } from './guild.mjs'
+import {
+  start,
+  effort,
+  recap,
+  work,
+  next,
+  held,
+  chapter,
+  project,
+  estimate,
+  weekly,
+  due,
+  encounter,
+} from './guild.mjs'
 
 const $ = (selector) => document.querySelector(selector)
 const dialog = $('dialog')
@@ -9,6 +22,10 @@ try {
   s = JSON.parse(localStorage.getItem(key))
 } catch {}
 s ??= start()
+if (s.avoided == null) {
+  s.partial = s.week >= 7
+  s.avoided = 0
+}
 
 const icon = (id) => `<i style="background-position:${((id % 4) * 100) / 3}% ${id < 4 ? 0 : 100}%"></i>`
 const delta = (n, label) =>
@@ -51,6 +68,9 @@ function render() {
   try {
     localStorage.setItem(key, JSON.stringify(s))
   } catch {}
+  $('main').hidden = !!s.report
+  $('#recap').hidden = !s.report
+  if (s.report) return showRecap()
   const left = held(s)
   const open = s.week === 1 && !s.history.length && s.pages.length === acts[0].intro.length
   const eta = due(s) - s.week
@@ -87,6 +107,8 @@ function render() {
   $('#story').innerHTML =
     `<div class="speaker">${thought ? '飯田　／　心の声' : p.who}${numbers(p)}${status}</div>
  <div class="${thought ? 'thought' : ''}">${p.line}</div>${hits ? '<small class="bad">' + hits + '</small>' : ''}`
+  if (p.unlock)
+    $('#story').insertAdjacentHTML('beforeend', '<small class="good">' + p.unlock + '</small>')
   if (!current) {
     const pending = chapter(s).checks.filter(([i]) => i in s.progress)
     $('#story').insertAdjacentHTML(
@@ -113,8 +135,8 @@ function render() {
       button('dev', '開発', numbers(estimate(s, 'dev'))) +
       button('fix', 'リファクタリング', numbers(estimate(s, 'fix'))) +
       button('rest', '休息', numbers(estimate(s, 'rest')) || 'HP満タン') +
-      button('buy', '設備投資', numbers(estimate(s, 'buy')))
-  } else if (s.ended && s.pages.length === 1) footer.innerHTML = button('restart', 'もう一度、入社する')
+      button('buy', '設備投資', '費用を確認')
+  } else if (s.ended && s.pages.length === 1) footer.innerHTML = button('recap', '僕の仕事を振り返る　›')
   else if (p.deal != null)
     footer.innerHTML = button('offer', '条件を見る', '前金＋24万') + button('next', '断る')
   else
@@ -146,7 +168,12 @@ function info(id) {
     '<p>改善策　' +
     d.work +
     '</p>' +
-    (s.extra[id] ? '先に追加作業を1回ずつ片づけます。' : '') +
+    '<p>自力ならあと' +
+    effort(s, id).remaining +
+    '週 ／ 設備投資なら1週（固定費込み' +
+    (weekly + effort(s, id).price) +
+    '万円）</p>' +
+    synergy(id) +
     acts
       .flatMap((a, i) =>
         a.checks
@@ -189,19 +216,76 @@ function forecast() {
         .join(''),
   )
 }
+function synergy(id) {
+  const { canSave, faster } = effort(s, id)
+  if (canSave) {
+    const name = debts[debts[id].fasterWith].name
+    return faster
+      ? '<span class="good">' + name + '除去済み ・ 1週短縮中</span>'
+      : name + 'を先に直すと1週短縮'
+  }
+  const target = debts.findIndex((d) => d.fasterWith === id)
+  return target in s.progress && effort(s, target).canSave
+    ? '除去で' + debts[target].name + 'が1週短縮'
+    : ''
+}
+
+function targetButton(action, id) {
+  const { remaining, price } = effort(s, id)
+  const label = action === 'fix' ? '残り' + remaining + '週' : '1週 ・ ' + (price + weekly) + '万円'
+  return button(
+    action + '-' + id,
+    icon(id) + debts[id].name,
+    progress(id) + ' ／ ' + label + '<br>' + synergy(id),
+  )
+}
+
+function showRecap() {
+  const r = recap(s)
+  const quote = (q) => q.damage + 'ダメージ ・ 売上' + q.sales + '万'
+  const notes = r.left
+    .map((id) => '<li>' + icon(id) + debts[id].name + '　' + progress(id) + '</li>')
+    .join('')
+  const last = s.hp && s.cash
+  const words = r.avoided
+    ? 'あなたが防いだ障害を、誰も知らない。それこそが、あなたの仕事の成果だった。'
+    : last
+      ? '僕が触れたコードの先で、今日も誰かが請求書を開いている。'
+      : '僕は引き出しに一冊のノートを残した。次の誰かが、同じところで迷わないように。'
+  const page = $('#recap')
+  page.innerHTML = `
+ <div class="souvenir">
+ ${portrait(0, last ? 1 : 0)}
+ <div><small>飯田の仕事ノート　／　${s.week}週間</small>
+ <h1>${r.title}</h1>
+ ${r.company}<br>HP ${s.hp}　残金 ${s.cash}万円</div>
+ </div>
+ <div class="journal">
+ <blockquote>${words}</blockquote>
+ <p>僕が納品したのは<strong>${r.deliveries}件</strong>。負債を<strong>${r.removed}件</strong>取り除き、新たに<strong>${r.acquired}件</strong>抱えた。</p>
+ <p>未然に防いだ重大障害　<strong>${r.avoided}件</strong>${s.partial ? '<small>旧セーブのため更新後の回避分のみ</small>' : ''}</p>
+ <h3>同じ「${r.job}」を、もう一度</h3>
+ <div>入社時　${quote(r.before)}</div>
+ <strong>最終日　${quote(r.after)}</strong>
+ <h3>残存負債と追加作業</h3>
+ ${notes ? '<ul>' + notes + '</ul>' : '何も残っていない。僕の仕事は、ここまでだ。'}
+ </div>
+ <footer class="reading">${button('restart', 'もう一度、入社する')}</footer>`
+  page.scrollTop = 0
+}
+
 function plan(action, id) {
-  const p = estimate(s, action, id)
-  if (p.step && id == null) {
-    const list = held(s)
+  if (['fix', 'buy'].includes(action) && id == null) {
     show(
       action === 'fix' ? '自分で直す' : '金田社長に設備を申請',
-      numbers(p) +
-        '　固定費込み' +
-        (list.map((i) => button(action + '-' + i, icon(i) + debts[i].name, progress(i))).join('') ||
-          '<p>全部直した。今日は定時で帰ろう。</p>'),
+      (action === 'fix' ? '毎週 HP−7 ・ 固定費10万円' : '追加作業も一括で除去 ・ 固定費込み') +
+        (held(s)
+          .map((i) => targetButton(action, i))
+          .join('') || '<p>全部直した。今日は定時で帰ろう。</p>'),
     )
     return
   }
+  const p = estimate(s, action, id)
   const risky = p.hp + s.hp <= 0 || p.cash + s.cash <= 0
   const blocked = action === 'buy' && risky
   show(
@@ -209,7 +293,11 @@ function plan(action, id) {
     (p.step
       ? info(id) +
         '<p class="good">' +
-        (s.extra[id] ? '追加作業を1回分完了' : p.done ? '改善100% ・ 負債除去' : '改善＋50%') +
+        (p.done
+          ? '改善100% ・ 負債除去'
+          : s.extra[id]
+            ? '追加作業を1回分完了'
+            : '今週の改善後 ' + (s.progress[id] + p.step) + '%') +
         '</p>'
       : p.impacts
           .map(
@@ -248,7 +336,7 @@ document.addEventListener('click', (event) => {
       '技術的負債株式会社',
       '請求ソフト「ひとふで」を育てる21週間。毎週の固定費は' +
         weekly +
-        '万円。HPが尽きれば退職、残金が尽きれば倒産です。<p>開発で売上44万円。自力で改善＋50%、設備投資26万円で100%。負債をタップして効果を確認できます。</p><p>上の予告を押して、危機までに直すものを決めましょう。</p>' +
+        '万円。HPが尽きれば退職、残金が尽きれば倒産です。<p>開発で売上44万円。自力なら1〜4週。設備投資は残り1週につき10万円で追加作業まで一括除去。負債をタップして効果を確認できます。</p><p>上の予告を押して、危機までに直すものを決めましょう。</p>' +
         button('reset', '最初からやり直す'),
     )
   const [cmd, arg, index] = el.dataset.action.split('-')
@@ -264,6 +352,7 @@ document.addEventListener('click', (event) => {
   }
   if (['dev', 'rest', 'fix', 'buy'].includes(cmd)) return plan(cmd, id)
   if (cmd === 'do') work(s, arg, Number(index))
+  else if (cmd === 'recap') s.report = true
   else if (cmd === 'restart') s = start()
   else next(s, cmd === 'accept')
   dialog.close()

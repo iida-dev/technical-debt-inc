@@ -359,3 +359,88 @@ dialog p {
     transition: none !important;
   }
 }
+[hidden] {
+  display: none;
+}
+#recap {
+  max-width: 510px;
+  margin: auto;
+  height: 100vh;
+  height: 100dvh;
+  overflow: auto;
+  background: #172d45;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+.souvenir {
+  height: clamp(120px, 22dvh, 165px);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  padding: 14px;
+  background:
+    linear-gradient(90deg, #0a203afa 0%, #153055d9 52%, transparent),
+    url(art/office.webp) bottom / 100% 200%;
+}
+.souvenir .actor {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  height: min(95%, 36vw);
+}
+.souvenir > div:last-child {
+  position: relative;
+  text-shadow: 0 1px 4px #101c31;
+}
+.souvenir h1 {
+  font-size: clamp(19px, 5.7vw, 26px);
+  color: #ffdf88;
+  margin: 5px 0;
+}
+.journal {
+  background: #fff9ea;
+  color: #203956;
+  border-radius: 12px;
+  margin: 0 10px;
+  padding: 16px;
+  animation: arrive 0.5s ease-out;
+}
+.journal blockquote {
+  margin: 0;
+  border-left: 4px solid #dfaa4d;
+  padding-left: 10px;
+  font-weight: bold;
+  color: #704a2a;
+}
+.journal p,
+.journal h3 {
+  margin: 12px 0 5px;
+}
+.journal h3 {
+  border-bottom: 1px dashed #c3a874;
+  font-size: 15px;
+  color: #724c2a;
+}
+.journal strong {
+  color: #00705b;
+}
+.journal ul {
+  padding: 0;
+  margin: 0;
+}
+.journal li {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  margin-top: 6px;
+}
+.journal i {
+  width: 32px;
+  margin: 0;
+  flex: none;
+}
+#recap footer {
+  margin: 12px 0;
+}
