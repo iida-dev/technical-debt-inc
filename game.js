@@ -49,6 +49,7 @@ function drawScene(p, open) {
   const who = p.who
   const other = who === '金田' ? 1 : who === '腐佐田' ? 2 : 0
   const mood = s.hp <= 24 ? 4 : 0
+  $('#actors').classList.toggle('handoff', Boolean(other && p.change))
   $('#actors').innerHTML =
     portrait(0, other ? mood : p.face, other ? 'listener' : '') +
     (other ? portrait(other, p.face) : open ? portrait(1, 1, 'back') + portrait(2, 0, 'back') : '')
@@ -150,7 +151,8 @@ function render() {
     )
 }
 
-function show(title, body) {
+function show(title, body, layout = '') {
+  dialog.className = layout
   $('article').innerHTML = '<h2>' + title + '</h2>' + body
   if (!dialog.open) dialog.showModal()
   $('article').scrollTop = 0
@@ -216,27 +218,35 @@ function forecast() {
         .join(''),
   )
 }
-function synergy(id) {
+function synergy(id, compact = false) {
   const { canSave, faster } = effort(s, id)
   if (canSave) {
     const name = debts[debts[id].fasterWith].name
+    if (compact) return faster ? '<span class="good">1週短縮済み</span>' : name + '除去で−1週'
     return faster
       ? '<span class="good">' + name + '除去済み ・ 1週短縮中</span>'
       : name + 'を先に直すと1週短縮'
   }
   const target = debts.findIndex((d) => d.fasterWith === id)
   return target in s.progress && effort(s, target).canSave
-    ? '除去で' + debts[target].name + 'が1週短縮'
+    ? (compact ? '' : '除去で') + debts[target].name + 'が1週短縮'
     : ''
 }
 
 function targetButton(action, id) {
   const { remaining, price } = effort(s, id)
-  const label = action === 'fix' ? '残り' + remaining + '週' : '1週 ・ ' + (price + weekly) + '万円'
+  const label = action === 'fix' ? '残り' + remaining + '週' : price + weekly + '万円'
+  const hint = synergy(id, true)
+  const extra = s.extra[id] ? '＋追加' + s.extra[id] : ''
   return button(
     action + '-' + id,
     icon(id) + debts[id].name,
-    progress(id) + ' ／ ' + label + '<br>' + synergy(id),
+    s.progress[id] +
+      '%' +
+      extra +
+      ' ／ ' +
+      label +
+      (hint ? '<span class="hint">' + hint + '</span>' : ''),
   )
 }
 
@@ -278,10 +288,13 @@ function plan(action, id) {
   if (['fix', 'buy'].includes(action) && id == null) {
     show(
       action === 'fix' ? '自分で直す' : '金田社長に設備を申請',
-      (action === 'fix' ? '毎週 HP−7 ・ 固定費10万円' : '追加作業も一括で除去 ・ 固定費込み') +
+      (action === 'fix' ? '毎週 HP−7 ・ 固定費10万円' : '追加作業も1週で除去 ・ 固定費込み') +
+        '<div class="targets">' +
         (held(s)
           .map((i) => targetButton(action, i))
-          .join('') || '<p>全部直した。今日は定時で帰ろう。</p>'),
+          .join('') || '<p>全部直した。今日は定時で帰ろう。</p>') +
+        '</div>',
+      'repair',
     )
     return
   }
@@ -324,6 +337,7 @@ function plan(action, id) {
           '</p>'
         : '') +
       (blocked ? '' : button('do-' + action + '-' + id, 'この行動で進む')),
+    p.step ? 'repair' : '',
   )
 }
 document.addEventListener('click', (event) => {
