@@ -1,3 +1,5 @@
+import {debts} from './content.mjs'
+
 // The stage is drawn on a fixed pixel grid. All sprites share a dark outline.
 const ink='#211b39',cream='#fff2be',gold='#ffbc46',ice='#8cfff0'
 let c
@@ -275,7 +277,6 @@ function room(t,s,scene){
  c.save();c.translate(-202,0)
  box(249,115,74,15,ink);box(251,117,70,11,'#aa686a');box(247,112,78,6,'#ffcf91')
  box(263,109,15,5,cream);box(307,105,8,9,ice)
- for(let i=0;i<Math.min(4,s.owned.length);i++)star(257+i*11,99,4,gold)
  c.restore()
  const ringing=!s.end&&scene.boss&&scene.issues>0
  if(ringing&&Math.sin(t*8)>0)label(219,55,'☎',gold,17)
@@ -290,21 +291,20 @@ function room(t,s,scene){
    for(let j=0;j<4;j++)if(height>4*j+3)box(343,117+4*j,15-j*2,1,'#677594')
  }
 }
-// New problems drop onto the nearest desks. Above 144, the same crowd grows.
-const perches=[[23,141],[358,143],[122,143],[224,140],[318,137],[53,86],[250,80],[195,65],[330,66],[114,60],[18,60],[363,76],[282,54],[144,88],[76,145],[254,145],[203,144],[129,101],[51,140],[305,85],[219,85],[100,97],[20,101],[357,111]]
-function crowd(t,debt,from,progress){
- const count=n=>Math.min(perches.length,Math.ceil(n/6))
- const old=count(from),now=count(debt)
- for(let i=0;i<Math.max(old,now);i++){
-   let [x,y]=perches[i]
-   const leaving=i>=now
-   const entering=i>=old
-   const p=Math.max(0,Math.min(1,progress*1.6-(i%5)*.14))
-   if(leaving&&p>=1)continue
-   const dy=entering?-120*(1-p)**2:leaving?-25*p:0
-   const size=(leaving?1-p:1)*(1+Math.min(.5,debt/420))
-   monster({id:[0,4,1,2,3][i%5],severity:1},x,y+dy,t+i,size*(i%5===0?1.28:1))
-   if(leaving||entering&&p<1)star(x+12,y+dy-12,3,leaving?ice:gold)
+// Each debt keeps its seat so removing one visibly clears that part of the office.
+const seats=[[23,141],[358,143],[122,143],[224,140],[318,137],[53,86],[250,80],[195,65],[330,66],[114,60],[18,60]]
+const debtIds=Object.keys(debts)
+function crowd(t,current,previous,progress){
+ for(const [i,id] of debtIds.entries()){
+   const existed=previous.includes(id),exists=current.includes(id)
+   if(!existed&&!exists)continue
+   const leaving=!exists,entering=!existed
+   const [x,y]=seats[i]
+   if(leaving&&progress>=1)continue
+   const dy=entering?-90*(1-progress)**2:leaving?-22*progress:0
+   const size=leaving?(1-progress)*1.1:1.1
+   monster({id:[0,4,1,2,3][i%5],severity:1},x,y+dy,t+i,size)
+   if((leaving||entering)&&progress<1)star(x+12,y+dy-12,4,leaving?ice:gold)
  }
 }
 export function draw(canvas,s,scene,t){
@@ -315,7 +315,7 @@ export function draw(canvas,s,scene,t){
  room(t,s,scene)
  terminal(canvas.height,s,scene,t)
  if(s.end)c.globalAlpha=.6
- crowd(t,scene.to??s.debt,scene.from??s.debt,progress)
+ crowd(t,s.debts,scene.from??s.debts,progress)
  c.globalAlpha=1
  if(scene.film)endingShot(scene,s.end,t,canvas.height)
  if(!s.end){
@@ -329,20 +329,13 @@ export function draw(canvas,s,scene,t){
      else {disk(192,79,35,33,'#112847');label(192,92,'✓',ice,40)}
      label(65,40,issues?'未解決 '+issues+'件':'復旧完了',issues?'#ffaf7d':ice,17)
    }
-   if(scene.impact&&!result&&scene.to>scene.from){
-     const drops=Math.min(17,scene.to-scene.from)
-     for(let i=0;i<drops;i++){
-       const p=Math.max(0,Math.min(1,progress*1.7-i*.039))
-       if(p>0&&p<1)monster({id:[0,1,4][i%3],severity:1},(i*133)%350+17,151*p*p,t+i,1.3)
-     }
-   }
    if(scene.impact&&!result){
      if(scene.burst)for(let i=0;i<16;i++)star(192+Math.cos(i*4)*progress*138,82+Math.sin(i*4)*progress*64,2,ice)
      box(74,4,236,21,'#100f2ddd')
      label(192,19,scene.banner,scene.burst?ice:'#ffb58b',12)
    }
    if(result){
-     const good=burst||result.asset||result.debt<0
+     const good=burst||!result.gained?.length
      for(let i=0;i<22;i++){
        const a=i*2.4,dist=progress*(i%6*23+35)
        star(192+Math.cos(a)*dist,83+Math.sin(a)*dist*.62,2,good?(i%2?ice:gold):'#ffa189')
@@ -392,7 +385,7 @@ function terminal(height,s,scene,t){
    box(191,158,1,h-12,'#32476a')
    label(277,cy-1,s.end?'ひとふで':scene.boss?'切り替え作業中':'飯田の作業端末',ice,12)
    label(277,cy+16,s.end==='quiet'?'印刷完了':s.end?'業務終了':scene.status,cream,11)
-   const n=Math.min(7,Math.ceil((scene.to??s.debt)/18))
+   const n=Math.min(7,s.debts.length)
    for(let i=0;i<n;i++){
      const x=30+i*23
      for(let j=0;j<h-10;j++)box(x+9*Math.sin(j*.14+i+t),158+j,2,1,'#f27378')
