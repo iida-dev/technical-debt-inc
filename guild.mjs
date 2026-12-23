@@ -38,6 +38,7 @@ export function start(random = Math.random) {
     progress: Object.fromEntries(debts.map((_, id) => [id, 0])),
     extra: {},
     history: [],
+    avoided: 0,
     pages: [],
     ended: false,
   }
@@ -45,7 +46,18 @@ export function start(random = Math.random) {
   return s
 }
 
-export function estimate(s, action, id) {
+// 進捗は従来どおり百分率で保存。3週の作業も丸め誤差を持ち越さない。
+export function effort(s, id) {
+  const { weeks, fasterWith } = debts[id]
+  const completed = Math.min(weeks - 1, Math.round((s.progress[id] * weeks) / 100))
+  const canSave = fasterWith != null && !s.credited?.[id] && weeks - completed > 1
+  const faster = canSave && !(fasterWith in s.progress)
+  const remaining = weeks - completed - Number(faster) + (s.extra[id] || 0)
+  const after = Math.round(((completed + 1 + Number(faster)) * 100) / weeks)
+  return { remaining, after, canSave, faster, price: remaining * 10 }
+}
+
+export function estimate(s, action, id, job = project(s)) {
   const hits = [],
     impacts = []
   let hp = 0,
@@ -66,23 +78,30 @@ export function estimate(s, action, id) {
     hit(3, 4)
     hit(5, 3 + (7 in s.progress ? 3 : 0), 0, 7)
     hit(6, 0, 6)
-    if (project(s) === 0) hit(2, 0, 12)
-    if (project(s) === 1) hit(4, 8)
-    if (project(s) === 2) hit(7, 8)
+    if (job === 0) hit(2, 0, 12)
+    if (job === 1) hit(4, 8)
+    if (job === 2) hit(7, 8)
     if (5 in s.progress && 7 in s.progress && !hits.includes(7)) hits.push(7)
   } else if (action === 'rest') hp = Math.min(42, 100 - s.hp)
   else if (action === 'fix') hp = -7
-  else if (action === 'buy') cash -= 26
+  else if (action === 'buy') cash -= effort(s, id).price
   else throw Error('unknown action')
-  const step = action === 'fix' ? 50 : action === 'buy' ? 100 : 0
-  const done = step > 0 && !s.extra[id] && s.progress[id] + step >= 100
+  const step =
+    action === 'fix' && id != null
+      ? effort(s, id).after - s.progress[id]
+      : action === 'buy'
+        ? 100 - s.progress[id]
+        : 0
+  const done = action === 'buy' || (step > 0 && !s.extra[id] && s.progress[id] + step >= 100)
   return { hp, cash, hits, impacts, step, done }
 }
 
 function apply(s, p) {
+  if (p.avoided) s.avoided = (s.avoided ?? 0) + 1
   s.hp = Math.max(0, Math.min(100, s.hp + (p.hp || 0)))
   s.cash = Math.max(0, s.cash + (p.cash || 0))
   if (p.gain != null) {
+    if (s.credited) delete s.credited[p.gain]
     p.change = p.gain in s.progress ? '悪化' : '獲得'
     if (p.change === '悪化') {
       if (s.progress[p.gain] === 0) {
@@ -99,24 +118,33 @@ function apply(s, p) {
 
 export function work(s, action, id) {
   if (s.pages.length || s.ended) return
+  if (['buy', 'fix'].includes(action) && !(id in s.progress)) return
   const p = estimate(s, action, id)
-  if (p.step && !(id in s.progress)) return
   if (action === 'buy' && s.cash + p.cash <= 0) return
   const result = { ...p, who: '心', face: 0, title: '今週の仕事' }
   if (p.step) {
     const d = debts[id]
     result.id = id
-    if (s.extra[id]) {
+    if (s.extra[id] && action === 'fix') {
       s.extra[id]--
-      result.line = '増えた分を片づけた。これで元の作業に戻れる。'
+      result.line = s.extra[id]
+        ? '追加作業を一つ片づけた。あと' + s.extra[id] + '回だ。'
+        : '増えた分を片づけた。これで元の作業に戻れる。'
     } else if (p.done) {
       delete s.progress[id]
+      delete s.extra[id]
+      if (s.credited) delete s.credited[id]
+      const target = debts.findIndex((x) => x.fasterWith === id)
+      if (target in s.progress && effort(s, target).faster)
+        result.unlock = debts[target].name + 'も1週短縮！'
       result.face = 1
       result.line = d.joy
       result.change = '除去'
     } else {
+      if (effort(s, id).faster) (s.credited ??= {})[id] = true
       s.progress[id] += p.step
-      result.line = d.work + '。半分まで来た。もう一週あれば、仕上げられるぞ。'
+      result.line =
+        d.work + '。ここまで動いた！ あと' + effort(s, id).remaining + '週で仕上げられそうだ。'
     }
     result.title = action === 'fix' ? 'リファクタリング' : '設備投資'
   } else if (action === 'rest') {
@@ -173,6 +201,7 @@ function crisis(s) {
       who: '心',
       face: failed ? 4 : 1,
       line: failed ? bad : good,
+      avoided: !failed,
       hits: failed ? [id] : [],
       hp: failed ? hp : 0,
       cash: failed ? cash : 0,
@@ -267,4 +296,40 @@ export function next(s, accept = false) {
   if (s.week === 21) return end(s)
   s.week++
   if (s.week % 7 === 1) s.pages = intro(s)
+}
+
+// 全員が8種を抱えて入社する。悪化は新規発生に含めず、再取得は1件とする。
+export function recap(s) {
+  const left = held(s)
+  const removed = s.history.filter((h) => h.removed).length
+  const acquired = removed + left.length - debts.length
+  const deliveries = s.history.filter((h) => h.action === 'dev').length
+  const own = s.history.filter((h) => h.action === 'fix' && h.removed).length
+  const avoided = s.avoided ?? 0
+  const company = !s.cash ? '倒産' : !s.hp ? '会社は存続 ・ 飯田は退職' : '会社は存続'
+  let title = 'ひとふでの守り手'
+  if (!alive(s)) title = '技術的負債の犠牲者'
+  else if (!left.length || avoided >= 7) title = '未来をつくる者'
+  else if (own >= 3 && own === removed) title = '孤独なリファクタラー'
+  else if (deliveries >= 8 && deliveries > removed && s.cash >= 100) title = '現金至上主義者'
+  else if (2 in s.progress && 7 in s.progress) title = '黒魔術の継承者'
+  else if (removed - own >= 4) title = '設備投資の達人'
+  // 締め処理を同じ条件で再見積もり。週の固定費を除き、案件単体の売上を表示。
+  const job = 0
+  function quote(progress) {
+    const { hp, cash } = estimate({ ...s, progress }, 'dev', null, job)
+    return { damage: -hp, sales: cash + weekly }
+  }
+  return {
+    title,
+    company,
+    removed,
+    acquired,
+    avoided,
+    deliveries,
+    left,
+    job: jobs[job],
+    before: quote(Object.fromEntries(debts.map((_, id) => [id, 0]))),
+    after: quote(s.progress),
+  }
 }
