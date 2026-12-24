@@ -19,7 +19,7 @@ export const debts = [
   },
   {
     name: '属人化',
-    units: 2,
+    units: 3,
     fasterWith: 6,
     effect: '腐佐田さん待ちで開発売上−20%。休憩の回復量−15%。',
     work: '締め処理を二人で記録',
@@ -60,7 +60,7 @@ export const debts = [
   },
   {
     name: '旧基盤依存',
-    units: 3,
+    units: 4,
     fasterWith: 0,
     effect: '開発ダメージ＋25%。',
     work: '新しい実行環境へ移行',
@@ -71,6 +71,7 @@ export const debts = [
 export const acts = [
   {
     title: '絶望',
+    base: 2,
     goal: '大口の一括改修',
     intro: [
       [
@@ -95,6 +96,7 @@ export const acts = [
   },
   {
     title: '葛藤',
+    base: 3,
     goal: '新製品の初出荷',
     intro: [
       ['金田', 0, 'あの一社が抜けたら給料が出ん。14週目に、新製品「ふたふで」を出すぞ。'],
@@ -120,6 +122,7 @@ export const acts = [
   },
   {
     title: '決断',
+    base: 4,
     goal: '旧基盤EOLと定年',
     intro: [
       ['腐佐田', 0, '早期定年を選んだよ。21週目で俺も、この古いサーバーもお役御免だ。'],

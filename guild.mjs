@@ -141,15 +141,16 @@ export function threat(s) {
       units: 2 * (hits.length - 1),
       line: hits.map((x) => debts[x.id].name).join(' × ') + '。一つ直すと、別の場所が壊れる……。',
     })
-  return { parts, max: parts.reduce((n, x) => n + x.units, 0) }
+  const base = chapter(s).base
+  return { base, parts, max: parts.reduce((n, x) => n + x.units, base) }
 }
 
 export function options(s) {
   const p = s.pages[0]
   if (!p?.respond) return []
   const fatigue = p.round
-  const hp = 8 + 2 * fatigue + (3 in s.remaining ? 2 : 0)
-  const cash = 16 + 3 * fatigue + (2 in s.remaining ? 4 : 0)
+  const hp = 8 + 3 * fatigue + (3 in s.remaining ? 2 : 0)
+  const cash = 22 + 5 * fatigue + (2 in s.remaining ? 4 : 0)
   return [
     { name: '自力対応', hp: -Math.min(hp, s.hp), cash: 0, units: Math.min(2, p.load) },
     { name: '外部応援', hp: 0, cash: -Math.min(cash, s.cash), units: Math.min(3, p.load) },
@@ -172,7 +173,11 @@ export function respond(s, index) {
     'で' +
     pick.units +
     '工数を処理。' +
-    (p.load ? '長引くほど負担が増す。次はどうする？' : '動いた！ でも、根っこはまだ残っている。')
+    (p.load
+      ? '長引くほど負担が増す。次はどうする？'
+      : threat(s).max === chapter(s).base
+        ? '予定どおり終わった。あのとき直しておいてよかった！'
+        : '動いた！ でも、根っこはまだ残っている。')
 }
 
 function crisis(s) {
@@ -189,9 +194,9 @@ function crisis(s) {
     ][s.week / 7 - 1],
     climax: true,
   })
-  const { parts, max } = threat(s)
-  Object.assign(s.pages.at(-1), { load: 0, max })
-  let load = 0
+  const { base, parts, max } = threat(s)
+  Object.assign(s.pages.at(-1), { previous: 0, load: base, max, detail: '基本対応 ＋' + base + '工数' })
+  let load = base
   for (const { id, name, units, line } of parts) {
     load += units
     s.pages.push({
@@ -208,15 +213,19 @@ function crisis(s) {
     })
   }
   s.pages.push({
-    title: max ? '緊急対応' : '完全回避',
+    title: hits.length ? '緊急対応' : '基本対応のみ',
     who: '心',
-    face: max ? 3 : 1,
-    line: max
+    face: hits.length ? 3 : 1,
+    line: hits.length
       ? '今は復旧に集中だ。対応が長引くほど負担が増える。'
-      : '何も起きていない。あのとき直しておいた僕、ありがとう！',
+      : [
+          '全店舗の検収だけだ。やり直しが一件もない！',
+          'あとは出荷の最終確認だけ。二本分の徹夜を覚悟してたのに！',
+          'あとは稼働確認と引き継ぎだけだ。笑って送り出せそうだ。',
+        ][s.week / 7 - 1],
     load,
     max,
-    respond: max > 0,
+    respond: true,
     round: 0,
     climax: true,
   })

@@ -82,16 +82,16 @@ export function estimate(s, action, id, week = thisWeek(s)) {
     debt(5, 'damage', 20, 7)
     debt(7, 'damage', 25)
     hp = -metric('damage', 9)
-    cash += metric('sales', 44)
+    cash += metric('sales', 40)
   } else if (action === 'rest') {
     debt(2, 'heal', -15)
     debt(5, 'heal', -15)
-    hp = metric('heal', 40, 100 - s.hp)
+    hp = metric('heal', 36, 100 - s.hp)
   } else if (action === 'fix') {
     debt(3, 'damage', 25)
     debt(0, 'advance', -15)
     debt(6, 'advance', -15)
-    hp = -metric('damage', 6)
+    hp = -metric('damage', 7)
     if (id != null && effort(s, id).faster)
       add('advance', debts[debts[id].fasterWith].name + 'を除去', 100, '改善')
     // 100分の1工数単位の整数で計算し、差し引いた後で工数に戻す。
