@@ -52,7 +52,7 @@ test('3行動の固定費、上限下限と実行値', () => {
     work(s, action, 7)
     assert.equal(s.hp, 99 + p.hp)
     assert.equal(s.cash, 110 + p.cash)
-    assert.equal(p.cash, action === 'dev' ? 47 : -10)
+    assert.equal(p.cash, action === 'dev' ? 42 : -10)
     if (action === 'rest') assert.equal(p.hp, 1)
     if (action === 'fix') assert.equal(s.remaining[7], p.left)
     next(s)
@@ -98,22 +98,44 @@ test('共同作業、横槍、正負のシナジー、再発', () => {
   assert.equal(s.remaining[1], 2)
   assert.equal(s.worse[1], undefined)
 })
-test('締切当週の改善で完全回避。登場演出はあり追加費用なし', () => {
+test('全負債を除去しても各章の基本対応が必ず発生', () => {
+  for (const [week, base] of [
+    [7, 2],
+    [14, 3],
+    [21, 4],
+  ]) {
+    const s = ready(week)
+    s.remaining = {}
+    assert.equal(threat(s).max, base)
+    work(s, 'rest')
+    assert.equal(s.pages[1].load, base)
+    read(s)
+    assert.equal(options(s).length, 2)
+    assert.equal(s.pages[0].load, base)
+    respond(s, 0)
+    assert.equal(s.hp, 92)
+    if (base > 2) respond(s, 0)
+    assert.equal(s.pages[0].load, 0)
+  }
+})
+test('締切当週の改善で追加分を防ぎ、基本対応だけ残る', () => {
   const s = ready(7)
   s.remaining = { 0: 0.5 }
+  assert.equal(threat(s).max, 5)
   work(s, 'fix', 0)
-  assert.equal(s.pages[1].load, 0)
-  assert.ok(s.pages.some((p) => p.title === '完全回避'))
-  const resources = [s.hp, s.cash]
   read(s)
-  assert.deepEqual([s.hp, s.cash], resources)
+  assert.equal(s.pages[0].load, 2)
+  respond(s, 1)
+  assert.equal(s.cash, 78)
+  read(s)
   assert.equal(s.week, 8)
   assert.equal(s.avoided, 3)
 })
 test('危機に悪化と連鎖が加算。対応中は週を進めず、負債も残る', () => {
   const s = ready(14)
   s.worse[1] = 1
-  assert.equal(threat(s).max, 13)
+  s.cash = 150
+  assert.equal(threat(s).max, 16)
   work(s, 'rest')
   read(s)
   const before = JSON.stringify(s)
@@ -123,13 +145,15 @@ test('危機に悪化と連鎖が加算。対応中は週を進めず、負債�
   const first = options(s)[0]
   respond(s, 0)
   assert.equal(s.hp, 100 + first.hp)
-  assert.equal(s.pages[0].load, 11)
+  assert.equal(s.pages[0].load, 14)
   assert.ok(options(s)[0].hp < first.hp)
   const cash = s.cash
   respond(s, 1)
-  assert.equal(s.cash, cash - 23)
+  assert.equal(s.cash, cash - 31)
   assert.equal(s.week, 14)
-  while (options(s).length) respond(s, 0)
+  respond(s, 1)
+  respond(s, 1)
+  for (let i = 0; i < 3; i++) respond(s, 0)
   assert.deepEqual(s.remaining, JSON.parse(before).remaining)
   read(s)
   assert.equal(s.week, 15)

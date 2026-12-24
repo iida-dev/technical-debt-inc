@@ -56,10 +56,29 @@ if (s.avoided == null) {
   s.avoided = 0
 }
 
+// 旧版で危機を予告中・対応中だった場合だけ、未計上の基本工数を加える。
+if (s.pages.some((p) => p.respond || p.max === 0)) {
+  const { base, max } = threat(s)
+  for (const p of s.pages) {
+    if (p.max !== max - base) continue
+    p.max = max
+    p.load += base
+    if (p.previous != null) p.previous += base
+    if (p.round === 0 && !p.respond) {
+      Object.assign(p, {
+        respond: true,
+        title: '基本対応のみ',
+        line: '追加の障害はなし。あとは僕らの手で最後の確認だ。',
+      })
+    }
+  }
+}
 const icon = (id) => `<i style="background-position:${((id % 4) * 100) / 3}% ${id < 4 ? 0 : 100}%"></i>`
 const delta = (n, label) =>
   n ? `<b class="${n > 0 ? 'good' : 'bad'}">${label}${n > 0 ? '+' : ''}${n}${label ? '' : '万'}</b>` : ''
-const numbers = (p) => (p.hp === 0 && p.metrics ? '<b>HP±0</b>' : delta(p.hp, 'HP')) + (p.cash===0 && p.metrics?'<b>±0万</b>':delta(p.cash, ''))
+const numbers = (p) =>
+  (p.hp === 0 && p.metrics ? '<b>HP±0</b>' : delta(p.hp, 'HP')) +
+  (p.cash === 0 && p.metrics ? '<b>±0万</b>' : delta(p.cash, ''))
 const portrait = (row, col, cls = '') =>
   `<div class="actor ${cls}" style="background-position:${col * 25}% ${row * 50}%"></div>`
 function progress(id) {
@@ -131,8 +150,21 @@ function render() {
   $('#week').textContent = '第' + s.week + '週 / 21'
   $('#hp').innerHTML = 'HP ' + s.hp + '<em style="--hp:' + s.hp + '%"></em>'
   $('#cash').textContent = '残金 ' + s.cash + '万'
+  const { parts, max } = threat(s)
+  const targets = parts
+    .filter((x) => x.id != null)
+    .map(
+      ({ id, units }) =>
+        '<span class="' +
+        (units ? 'pending' : 'ready') +
+        '">' +
+        debts[id].name +
+        (units ? '＋' + units : ' 済') +
+        '</span>',
+    )
+    .join('')
   $('#warning').innerHTML =
-    `<span>ACT ${Math.ceil(s.week / 7)}　${chapter(s).title}</span>${chapter(s).goal}　${eta ? 'あと' + eta + '週' : '今週'} 〉`
+    `<div>ACT ${Math.ceil(s.week / 7)}　${chapter(s).goal}<span>${eta ? 'あと' + eta + '週' : '今週'} ・ 予想${max}工数 〉</span></div><div>${targets}</div>`
   drawScene(p, open)
   const thought = p.who === '心'
   const status = p.change
@@ -176,7 +208,7 @@ function render() {
     if (p.respond)
       $('#story').insertAdjacentHTML(
         'beforeend',
-        '<small>毎回 HP負担＋2・費用＋3万' +
+        '<small>毎回 HP負担＋3・費用＋5万' +
           (3 in s.remaining ? ' ／ テスト不在 HP負担＋2' : '') +
           (2 in s.remaining ? ' ／ 属人化＋4万' : '') +
           '</small>',
@@ -270,8 +302,17 @@ function forecast() {
           s.pages.some((p) => p.after === true && p.change == null)),
     )
   show(
-    '第' + due(s) + '週　' + chapter(s).goal,
-    '通常行動後の対応は別枠。現在の見込みは' +
+    'ACT ' +
+      Math.ceil(s.week / 7) +
+      ' ' +
+      chapter(s).title +
+      ' ・ 第' +
+      due(s) +
+      '週　' +
+      chapter(s).goal,
+    '基本対応' +
+      chapter(s).base +
+      '工数を含めて合計' +
       max +
       '工数。2件目から連鎖で各＋2工数。' +
       parts
@@ -280,7 +321,7 @@ function forecast() {
             ? '<p>連鎖 ＋' + x.units + '工数</p>'
             : x.units
               ? button('info-' + x.id, icon(x.id) + x.name, '＋' + x.units + '工数')
-              : '<p class="good">' + x.name + ' ・ 回避済み</p>',
+              : '<p class="good">' + x.name + ' ・ 対策済み</p>',
         )
         .join('') +
       changes
@@ -337,7 +378,11 @@ function targetButton(action, id) {
   const p = estimate(s, action, id)
   return button(
     'fix-' + id,
-    icon(id) + debts[id].name,
+    (chapter(s).checks.some(([key]) => key === id)
+      ? '<span class="priority" aria-label="今章の危機対象">!</span>'
+      : '') +
+      icon(id) +
+      debts[id].name,
     gauge(id) +
       '残り' +
       s.remaining[id] +
@@ -462,14 +507,14 @@ function crisisPreview(p, id) {
   const after = { ...s, remaining: { ...s.remaining } }
   if (p.done) delete after.remaining[id]
   const { max } = threat(after)
-  return '<small>' + (max ? 'この後の危機　対応' + max + '工数' : 'この後の危機は完全回避') + '</small>'
+  return '<small>この後の危機　対応' + max + '工数</small>'
 }
 function plan(action, id) {
   if (action === 'fix' && id == null) {
     show(
       actionName[action] + 'の対象を選ぶ',
       numbers(estimate(s, 'fix')) +
-        '　残り工数の変化' +
+        '　！今章の危機対象' +
         '<div class="targets">' +
         (held(s)
           .map((i) => targetButton(action, i))
@@ -530,7 +575,7 @@ document.addEventListener('click', (event) => {
       '技術的負債株式会社',
       '請求ソフト「ひとふで」を育てる21週間。毎週の固定費は' +
         weekly +
-        '万円。HPが尽きれば退職、残金が尽きれば倒産です。<p>開発で売上44万円。改善は基本1工数。悪化すると残り工数が1増え、基本の悪影響も15ポイント増えます。今週の補正は行動の確定前に内訳を確認できます。負債をタップして効果を確認できます。</p><p>上の予告を押して、危機までに直すものを決めましょう。</p>' +
+        '万円。HPが尽きれば退職、残金が尽きれば倒産です。<p>開発で売上40万円。改善は基本1工数。悪化すると残り工数が1増え、基本の悪影響も15ポイント増えます。今週の補正は行動の確定前に内訳を確認できます。負債をタップして効果を確認できます。</p><p>上の予告を押して、危機までに直すものを決めましょう。</p>' +
         button('reset', '最初からやり直す'),
     )
   const [cmd, arg, index] = el.dataset.action.split('-')
